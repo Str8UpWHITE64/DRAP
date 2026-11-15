@@ -344,6 +344,14 @@ function M.build(deps)
         collect = function(ctx, claim)
             if ctx.endgame or not ctx.activated then return end
             for scoop_name, data in pairs(D.scoop_data) do
+                -- A new run reopens the scoop, so its next completion needs
+                -- the tidy-up again.
+                if data.clear_on_complete and data.flags
+                    and not ctx.is_completed(scoop_name) then
+                    for _, flag_id in ipairs(data.flags) do
+                        cleanup_done[flag_id] = nil
+                    end
+                end
                 if data.clear_on_complete and data.flags
                     and ctx.is_completed(scoop_name)
                     -- Only for a scoop that finished in this session. A
