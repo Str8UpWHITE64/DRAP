@@ -421,6 +421,7 @@ local function run_slot_connect(slot_data)
     -- remembers of the last one (kills above all) must not leak into it. A
     -- reconnect to the same slot keeps it, since those survivors are still dead.
     local slot_key = slot .. "|" .. seed
+    local slot_changed = (last_slot_key ~= slot_key)
     if last_slot_key and last_slot_key ~= slot_key then
         AP.NpcTracker.reset_world("slot change")
         AP.effects.SurvivorScoopCompletion.reset_world()
@@ -551,7 +552,7 @@ local function run_slot_connect(slot_data)
     -- The Special Forces scoop cannot be completed by spit; trim its
     -- helicopter requirement so the soldiers still leave.
     AP.ScoopUnlocker.set_spitter_only_enabled(spitter_only_enabled)
-    AP.ScoopUnlocker.set_kent_progression(type(slot_data) == "table" and slot_data.kent_progression or nil)
+    AP.ScoopUnlocker.set_kent_progression(type(slot_data) == "table" and slot_data.kent_progression or nil, slot_changed)
     AP.ScoopUnlocker.set_camera_item(type(slot_data) == "table" and slot_data.camera_item == true)
     log("Spitter Only enabled=" .. tostring(spitter_only_enabled))
 

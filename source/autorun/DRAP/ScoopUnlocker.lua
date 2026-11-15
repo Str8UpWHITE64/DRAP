@@ -2672,13 +2672,18 @@ function M.set_camera_item(on)
     M.item_requirements["Gun Shop Standoff"] = need
 end
 
-function M.set_kent_progression(days)
+--- new_world: only a different slot or seed forgets the copies counted so
+--- far. A reconnect to the same slot does not replay them, so it must keep
+--- them or the next copy would count from day 1 again.
+function M.set_kent_progression(days, new_world)
     if type(days) == "table" and #days > 0 then
         kent_progression = {}
         for i, d in ipairs(days) do kent_progression[i] = tostring(d) end
     end
-    kent_copy_day = {}
-    kent_copies = 0
+    if new_world then
+        kent_copy_day = {}
+        kent_copies = 0
+    end
     M.log("Kent progression: " .. table.concat(kent_progression, " -> "))
 end
 
