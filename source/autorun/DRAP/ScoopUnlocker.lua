@@ -1948,6 +1948,9 @@ State.init({
     end,
     -- Why a main scoop must wait even though it could start (nil = go).
     main_unlock_hold = function(name) return brad_still_leaving() end,
+    -- The chain's next main goes through the same holds as a received item.
+    start_main = function(name) return M.unlock_scoop(name) end,
+    main_parked = function(name) return M.is_unlock_parked(name) end,
 })
 
 
@@ -1982,6 +1985,12 @@ local function world_stable()
         and (os.clock() - world_stable_since) >= WORLD_STABLE_SECONDS
 end
 M.is_world_stable = world_stable
+
+function M.is_unlock_parked(scoop_name)
+    return pending_world_unlocks[scoop_name] == true
+        or pending_brad_unlocks[scoop_name] == true
+        or pending_area_unlocks[scoop_name] ~= nil
+end
 
 function M.unlock_scoop(scoop_name)
     if not world_stable() then
@@ -2021,6 +2030,8 @@ local function by_receipt(a, b)
     return a < b
 end
 
+-- Drains go back through unlock_scoop so a parked unlock still meets the
+-- holds it skipped while parked, and re-parks if one still applies.
 local function update_world_stability()
     if is_player_session() and Shared.is_in_game() then
         world_stable_since = world_stable_since or os.clock()
@@ -2042,7 +2053,7 @@ local function update_world_stability()
         pending_world_unlocks = {}
         for _, n in ipairs(names) do
             M.log(string.format("World stable -- applying parked unlock '%s'", n))
-            State.request_unlock(n)
+            M.unlock_scoop(n)
         end
     end
     if next(pending_brad_unlocks) and not brad_still_leaving() then
@@ -2052,7 +2063,7 @@ local function update_world_stability()
         pending_brad_unlocks = {}
         for _, n in ipairs(names) do
             M.log(string.format("Brad has left -- applying parked unlock '%s'", n))
-            State.request_unlock(n)
+            M.unlock_scoop(n)
         end
     end
     if next(pending_area_unlocks) then
@@ -2065,7 +2076,7 @@ local function update_world_stability()
         for _, n in ipairs(names) do
             pending_area_unlocks[n] = nil
             M.log(string.format("Player left the vehicle's area -- applying parked unlock '%s'", n))
-            State.request_unlock(n)
+            M.unlock_scoop(n)
         end
     end
 end
@@ -2274,6 +2285,9 @@ end
 
 function M.reset_all()
     time_skips_fired = {}
+    pending_world_unlocks = {}
+    pending_brad_unlocks = {}
+    pending_area_unlocks = {}
     State.reset_all()
 end
 

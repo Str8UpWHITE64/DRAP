@@ -514,7 +514,9 @@ function M.try_advance_chain()
             if M.ap_received[name] then
                 cfg.log(string.format("Chain: Unlocking '%s' (%d/%d) -- received and ready",
                     name, i, #M.scoop_order))
-                M.request_unlock(name)
+                -- Through the caller's holds (Brad leaving, vehicle area,
+                -- world loading) when it has them, like any other receipt.
+                if cfg.start_main then cfg.start_main(name) else M.request_unlock(name) end
             end
             return
         end
@@ -614,6 +616,17 @@ function M.request_unlock(scoop_name)
             cfg.log(string.format("Main-blocked deferred: '%s' blocked by active '%s'",
                 scoop_name, tostring(main_blocker)))
             return false, "main_block"
+        end
+        -- A main the chain has started but the caller parked is not received
+        -- yet, so it is not active, but it will start on top of this side.
+        if cfg.main_parked then
+            for _, main_name in ipairs(side_blocked_by[scoop_name] or {}) do
+                if cfg.main_parked(main_name) then
+                    cfg.log(string.format("Main-blocked deferred: '%s' blocked by parked '%s'",
+                        scoop_name, main_name))
+                    return false, "main_block"
+                end
+            end
         end
         if not M.has_prerequisites_met(scoop_name) then
             cfg.log(string.format("Prerequisite deferred: '%s' -- missing required completions", scoop_name))
