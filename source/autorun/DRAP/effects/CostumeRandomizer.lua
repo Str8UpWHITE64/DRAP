@@ -226,12 +226,14 @@ end
 --- Queue a costume trap for the next area load.
 --- @param name string trap name, for the log
 --- @param apply function dresses Frank; return false if it could not
---- @return boolean always true -- queuing cannot fail, so a trap is never
----         wasted for firing while Frank is between areas or on a menu
+--- @return boolean true once queued, so a trap is never wasted for firing
+---         while Frank is between areas or on a menu. false while another trap
+---         is still waiting, so the bank keeps this one and tries it later.
 function M.queue_trap(name, apply)
     if pending_trap then
-        log(string.format("costume trap '%s' replaces queued '%s'",
+        log(string.format("costume trap '%s' waits -- '%s' is still queued",
             name, pending_trap.name))
+        return false
     end
     pending_trap = {
         name = name,

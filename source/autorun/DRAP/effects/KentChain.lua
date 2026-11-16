@@ -363,18 +363,13 @@ local function track_outside()
     outside_since = outside_since or os.clock()
 end
 
--- Console switch for the gate above (drap_kent_gate). Off arms a day
--- wherever the player is.
+-- Console switch for the gate above (drap_kent_gate(true/false)). Off arms a
+-- day wherever the player is.
 local outside_gate_on = true
 
 local function outside_paradise()
     if not outside_gate_on then return true end
     return outside_since ~= nil and os.clock() - outside_since >= OUTSIDE_SETTLE
-end
-
-_G.drap_kent_gate = function(on)
-    if on ~= nil then outside_gate_on = (on == true) end
-    M.log("outside-Paradise gate " .. (outside_gate_on and "ON" or "OFF (arms in place)"))
 end
 
 local function note_waiting(name)
@@ -1516,18 +1511,23 @@ end
 
 --- Tune or disable the arm gate at runtime, so "is the gate causing this?"
 --- is one command instead of a redeploy.
----   drap_kent_gate(0)   arm immediately -- the pre-gate behaviour
----   drap_kent_gate(6)   restore the default
----   drap_kent_gate()    report the current value
+---   drap_kent_gate(0)      arm immediately -- the pre-gate behaviour
+---   drap_kent_gate(6)      restore the default
+---   drap_kent_gate(false)  arm wherever the player is, not only outside Paradise
+---   drap_kent_gate(true)   restore the outside-Paradise gate
+---   drap_kent_gate()       report the current values
 _G.drap_kent_gate = function(seconds)
-    if seconds ~= nil then
+    if type(seconds) == "boolean" then
+        outside_gate_on = seconds
+    elseif seconds ~= nil then
         ARM_DELAY = tonumber(seconds) or ARM_DELAY
         moved_at = nil
         arm_blocked_since = nil
         last_pos = nil
     end
-    M.log(string.format("arm gate: %.1fs after first movement%s",
-        ARM_DELAY, ARM_DELAY <= 0 and "  (DISABLED -- arms immediately)" or ""))
+    M.log(string.format("arm gate: %.1fs after first movement%s; outside-Paradise gate %s",
+        ARM_DELAY, ARM_DELAY <= 0 and "  (DISABLED -- arms immediately)" or "",
+        outside_gate_on and "ON" or "OFF (arms in place)"))
 end
 
 _G.drap_kent_chain = function()

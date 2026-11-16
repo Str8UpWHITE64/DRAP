@@ -79,19 +79,25 @@ local function dress_boxers()
     return true
 end
 
---- Hand the trap to the costume randomizer's area-load hook. Queuing always
---- succeeds, so a trap that lands on a menu or between areas is not wasted and
---- does not need re-banking -- it simply dresses Frank on the next load.
+--- Hand the trap to the costume randomizer's area-load hook, so a trap that
+--- lands on a menu or between areas is not wasted -- it dresses Frank on the
+--- next load. Only one waits at a time; another stays banked until it lands.
 local function queued(name, dress)
     return function()
         return CostumeRandomizer.queue_trap(name, dress)
     end
 end
 
+-- One trap waits at a time. Holding the rest here keeps them banked quietly
+-- instead of retrying (and logging) every second until the next area load.
+local function nothing_queued()
+    return not CostumeRandomizer.has_pending_trap()
+end
+
 function M.register()
-    TrapBank.register(BALD,   { fire = queued(BALD,   dress_bald) })
-    TrapBank.register(DONUT,  { fire = queued(DONUT,  dress_donut) })
-    TrapBank.register(BOXERS, { fire = queued(BOXERS, dress_boxers) })
+    TrapBank.register(BALD,   { fire = queued(BALD,   dress_bald),   can_fire = nothing_queued })
+    TrapBank.register(DONUT,  { fire = queued(DONUT,  dress_donut),  can_fire = nothing_queued })
+    TrapBank.register(BOXERS, { fire = queued(BOXERS, dress_boxers), can_fire = nothing_queued })
 
     for _, name in ipairs({ BALD, DONUT, BOXERS }) do
         ItemEffects.register(name, {

@@ -169,6 +169,9 @@ local _frame_cb_installed = false
 
 local god_mode = false
 local god_saved_speed = nil
+-- Set by pp_boost, drained by the frame loop below: calcPlayerLevelUp has to
+-- run from a frame, and registering a new on_frame per boost piles them up.
+local pp_levelup_pending = false
 local god_last_tick = 0
 
 -- Books that make a test run quick: unarmed damage, both camera upgrades, and
@@ -306,6 +309,11 @@ local function _fire_bark()
 end
 
 re.on_frame(function()
+    if pp_levelup_pending then
+        pp_levelup_pending = false
+        local p = _psm()
+        if p then pcall(function() p:call("calcPlayerLevelUp") end) end
+    end
     if god_mode then
         local now = os.clock()
         if now - god_last_tick >= GOD_TICK_SECONDS then
@@ -522,13 +530,7 @@ function M.pp_boost(amount)
     pcall(function() psm:call("calcScore", 0, amount, 65535, 0, false) end)
 
     -- calcPlayerLevelUp must run from the engine's update loop -- defer to next frame.
-    local fired = false
-    re.on_frame(function()
-        if fired then return end
-        fired = true
-        local p = _psm()
-        if p then pcall(function() p:call("calcPlayerLevelUp") end) end
-    end)
+    pp_levelup_pending = true
 
     log(string.format("PP Boost: +%d PP (level-up check next frame)", amount))
 end
