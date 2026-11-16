@@ -131,6 +131,7 @@ end
 
 local trap_held_clock = nil     -- the mClock we replaced; nil when not holding
 local trap_time_add = nil       -- mTimeAdd to give back, nil when not ours
+local trap_time_add_owed = nil  -- left over from a dropped hold
 
 local function trap_frozen_elsewhere()
     return manual_freeze_enabled or cap_freeze_enabled
@@ -435,7 +436,8 @@ function M.begin_trap_night()
     -- Already midnight with nobody holding it: nothing real to give back.
     if cur < RUN_START_CLOCK then cur = RUN_START_CLOCK end
     local add = tonumber(gm.mTimeAdd)
-    trap_time_add = (add ~= nil and add ~= 0) and add or nil
+    trap_time_add = (add ~= nil and add ~= 0) and add or trap_time_add_owed
+    trap_time_add_owed = nil
     trap_held_clock = cur
     enforce_trap_night(gm)
     M.log(string.format("Night trap: mClock %d -> %d (midnight), time frozen", cur, NIGHT_CLOCK))
@@ -445,6 +447,25 @@ end
 --- Give the clock back. @return number|nil the clock restored
 function M.end_trap_night()
     return release_trap_night()
+end
+
+--- Leaving play or loading a save: forget the hold without writing the
+--- clock, which belongs to the save that was left. Plain Lua only, so it is
+--- safe from a hook. The time speed the trap zeroed is owed back on the next
+--- frame in play, but only if the loaded save left it at 0 and nothing else
+--- is freezing time.
+function M.drop_trap_night()
+    if trap_held_clock == nil then return end
+    trap_time_add_owed = trap_time_add
+    trap_held_clock, trap_time_add = nil, nil
+end
+
+local function settle_time_add_owed()
+    local add = trap_time_add_owed
+    trap_time_add_owed = nil
+    local gm = gm_mgr:get()
+    if not gm or trap_held_clock ~= nil or trap_frozen_elsewhere() then return end
+    if tonumber(gm.mTimeAdd) == 0 then gm.mTimeAdd = add end
 end
 
 function M.is_trap_night_held() return trap_held_clock ~= nil end
@@ -652,6 +673,7 @@ function M.on_frame()
 
     -- Before the testing-mode exit: a trap that has started must also finish.
     if trap_held_clock ~= nil then pcall(enforce_trap_night, gm_mgr:get()) end
+    if trap_time_add_owed ~= nil then pcall(settle_time_add_owed) end
 
     if testing_mode then return end
 

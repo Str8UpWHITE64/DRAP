@@ -18,9 +18,9 @@
 -- It never fires in Overtime -- that runs on its own clock and scheduled
 -- events -- and stays banked there (TrapBank only counts a trap paid when
 -- fire returns true). It cancels if Overtime starts, an ending sequence
--- begins, the connection drops, or a cutscene starts. With the YAML Night
--- Mode on it has nothing to add: the apworld keeps it out of the pool, and a
--- stray copy is consumed as a no-op.
+-- begins, the connection drops, a cutscene starts, play ends or a save is
+-- loaded. With the YAML Night Mode on it has nothing to add: the apworld
+-- keeps it out of the pool, and a stray copy is consumed as a no-op.
 
 local Shared = require("DRAP/Shared")
 local ItemEffects = require("DRAP/ItemEffects")
@@ -195,6 +195,77 @@ function M.on_frame()
         pcall(repair)
     end
 end
+
+--- Leaving play (quit to title) or loading a save ends the trap without
+--- handing the clock back: that clock belongs to the save that was left, and
+--- the loaded save brings its own. A save written mid-trap is fixed by
+--- repair(). The zombie night is let go once back in play, when the zombie
+--- manager is there to restore. The main loop skips modules out of play, so
+--- this watches on its own.
+---
+--- Dying and reloading never leaves play, so the save read is watched too.
+--- The hooks only touch Lua state: they let go of the clock hold at once, so
+--- no later frame can force midnight into the loaded save, and leave the
+--- rest to the frame. GameManager's read is the one that loads the clock, and
+--- the managers are read in no fixed order, so it is hooked as well as the
+--- player's; dropping twice is harmless.
+local was_in_game = false
+local release_owed = false
+local save_read = false
+local hooks_installed = false
+local hooked = {}
+local READ_HOOKS = { "app.solid.gamemastering.GameManager", "app.solid.PlayerStatusManager" }
+
+local function drop(why)
+    if not active then return end
+    active = false
+    release_owed = true
+    pcall(function() time_gate().drop_trap_night() end)
+    M.log("Night Trap dropped (" .. why .. "), clock left to the save")
+end
+
+local function on_save_read_pre()
+    save_read = true
+    if active then pcall(function() time_gate().drop_trap_night() end) end
+end
+
+local function install_hooks()
+    if hooks_installed then return end
+    local all = true
+    for _, tname in ipairs(READ_HOOKS) do
+        if not hooked[tname] then
+            local td = sdk.find_type_definition(tname)
+            local m_read = td and td:get_method("notfiyDataRead")
+            if m_read then
+                hooked[tname] = pcall(function()
+                    sdk.hook(m_read,
+                        function() pcall(on_save_read_pre) end,
+                        function(retval) return retval end)
+                end)
+            end
+            all = all and hooked[tname] == true
+        end
+    end
+    hooks_installed = all
+end
+
+re.on_frame(function()
+    if not hooks_installed then pcall(install_hooks) end
+    if save_read then
+        save_read = false
+        drop("save loaded")
+    end
+    if Shared.is_in_game() then
+        if release_owed then
+            release_owed = false
+            pcall(function() zombie_effects().night_release() end)
+        end
+        was_in_game = true
+        return
+    end
+    if was_in_game then drop("left play") end
+    was_in_game = false
+end)
 
 --- Testing / disconnect: end it now.
 function M.cancel() stop("cancelled") end
