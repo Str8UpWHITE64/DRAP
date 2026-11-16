@@ -4,7 +4,9 @@
 --
 -- Three effect categories:
 --   * Juice-driven (5 buffs + 2 traps) -- engine-native, self-managing timers.
---   * Custom-timed (Berserker Mode, Skipped Leg Day Trap) -- save baseline, apply, restore.
+--   * Custom-timed (Berserker Mode, Skipped Arm Day, Skipped Leg Day, Cardio and
+--     the other timed traps) -- held by PlayerStats where they touch stats, so
+--     a restore recomputes rather than writing back a stale number.
 --   * Instant (Heal, Player Damage, PP Boost) -- single function call.
 
 local M = {}
@@ -540,39 +542,32 @@ end
 ------------------------------------------------------------
 
 -- 30s @ 1000% attack% with paired Buttobi. Auto-restores.
+--- Goes through PlayerStats like Skipped Arm Day: a save, load, level-up or
+--- attack upgrade mid-window would otherwise end the buff early, and the
+--- restore would then write back a number from before the upgrade.
 function M.berserker_mode(sec)
     sec = tonumber(sec) or DEFAULT_TIMED_DURATION
-    local psm = _psm()
-    if not psm then return end
+    local PlayerStats = package.loaded["DRAP/effects/PlayerStats"]
+        or require("DRAP/effects/PlayerStats")
+    if not (PlayerStats and PlayerStats.set_attack_override) then
+        log("Berserker Mode: PlayerStats override unavailable")
+        return
+    end
 
     _start_timed("Berserker Mode", sec,
+        function() return true end,
         function()
-            -- capture
-            local atk, kb
-            pcall(function() atk = psm:get_field("PlayerAttackPercent") end)
-            pcall(function() kb  = psm:get_field("PlayerButtobiPercent") end)
-            return {
-                atk = tonumber(atk) or 100,
-                kb  = tonumber(kb)  or 100,
-            }
-        end,
-        function()
-            -- apply: attack=1000, buttobi = 100 + 0.8*900 = 820
-            pcall(function() psm:call("setPlayerAttackPercent", BERSERKER_ATTACK_PCT) end)
-            pcall(function() psm:call("setPlayerButtobiPercent", 820) end)
+            PlayerStats.set_attack_override(BERSERKER_ATTACK_PCT, "Berserker Mode")
             _refresh_psm_ui()
             log(string.format("Berserker Mode: Attack=%d for %.1fs",
                 BERSERKER_ATTACK_PCT, sec))
         end,
-        function(saved)
-            -- restore
-            pcall(function() psm:call("setPlayerAttackPercent", saved.atk) end)
-            pcall(function() psm:call("setPlayerButtobiPercent", saved.kb) end)
+        function()
+            PlayerStats.clear_attack_override("Berserker Mode")
             _refresh_psm_ui()
         end)
 end
 
--- 30s @ 0.5x speed (multiplies the LevelSpeedMax table). Auto-restores.
 --- Skipped Arm Day: Frank hits like a wet paper bag for 30 seconds.
 ---
 --- The override lives in PlayerStats rather than being written straight to the
@@ -593,13 +588,13 @@ function M.arm_day_trap(sec)
     _start_timed("Skipped Arm Day Trap", sec,
         function() return true end,
         function()
-            PlayerStats.set_attack_override(ARM_DAY_ATTACK_PCT)
+            PlayerStats.set_attack_override(ARM_DAY_ATTACK_PCT, "Skipped Arm Day Trap")
             _notify_trap("Skipped Arm Day Trap", "Your attacks are feeble")
             log(string.format("Skipped Arm Day Trap: attack %d%% for %.0fs",
                 ARM_DAY_ATTACK_PCT, sec))
         end,
         function()
-            PlayerStats.clear_attack_override()
+            PlayerStats.clear_attack_override("Skipped Arm Day Trap")
         end)
 end
 
@@ -652,11 +647,11 @@ function M.potty_mouth_trap(sec)
     log(string.format("Potty Mouth Trap: barking for %.0fs", sec))
 end
 
--- Skipped Leg Day and Cardio share one mechanism: scale the LevelSpeedMax
--- table captured at start, put the capture back at expiry. They must not
--- overlap, or the second would capture the first's scaled table and "restore"
--- to it, so whichever is already running makes the other decline (it stays
--- banked, or expires if it arrived over TrapLink).
+-- Skipped Leg Day and Cardio share one mechanism: a multiplier on the
+-- LevelSpeedMax table, held by PlayerStats so a speed upgrade or level-up
+-- mid-trap is kept rather than undone by the restore. They must not overlap,
+-- since there is one multiplier, so whichever is already running makes the
+-- other decline (it stays banked, or expires if it arrived over TrapLink).
 local SPEED_TRAPS = { "Skipped Leg Day Trap", "Cardio Trap" }
 
 local function _speed_trap(name, sec, multiplier, notify_text)
@@ -666,40 +661,23 @@ local function _speed_trap(name, sec, multiplier, notify_text)
             return false
         end
     end
+    local PlayerStats = package.loaded["DRAP/effects/PlayerStats"]
+        or require("DRAP/effects/PlayerStats")
+    if not (PlayerStats and PlayerStats.set_speed_factor) then
+        log(string.format("%s: PlayerStats speed factor unavailable", name))
+        return false
+    end
     _start_timed(name, sec,
+        function() return true end,
         function()
-            -- capture current LevelSpeedMax values
-            local ms = _move_setting()
-            if not ms then return nil end
-            local list
-            pcall(function() list = ms:get_field("LevelSpeedMax") end)
-            if not list then return nil end
-            local count
-            pcall(function() count = list:call("get_Count") end)
-            count = tonumber(count) or 0
-            local out = {}
-            for i = 0, count - 1 do
-                local v
-                pcall(function() v = list:call("get_Item", i) end)
-                out[i + 1] = tonumber(v) or 0
-            end
-            return out
-        end,
-        function()
-            -- apply: scale baseline by multiplier
-            local saved = _timed_effects[name] and _timed_effects[name].saved
-            local base = saved or VANILLA_SPEED_TABLE
-            local scaled = {}
-            for i, v in ipairs(base) do scaled[i] = v * multiplier end
-            _set_speed_table(scaled)
+            PlayerStats.set_speed_factor(multiplier)
             local psm = _psm()
             if psm then pcall(function() psm:call("applyPlayerValue") end) end
             log(string.format("%s: %gx speed for %.1fs", name, multiplier, sec))
             _notify_trap(name, notify_text or string.format("%gx speed for %.0fs", multiplier, sec))
         end,
-        function(saved)
-            -- restore
-            _set_speed_table(saved or VANILLA_SPEED_TABLE)
+        function()
+            PlayerStats.clear_speed_factor()
             local psm = _psm()
             if psm then pcall(function() psm:call("applyPlayerValue") end) end
         end)

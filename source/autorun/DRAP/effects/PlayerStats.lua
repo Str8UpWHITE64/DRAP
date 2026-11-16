@@ -161,9 +161,23 @@ end
 -- the next save, load or level-up, since apply() is idempotent and hook-driven.
 -- PlayerBuffs owns the timer; this only owns the value.
 local attack_override = nil
+-- Berserker Mode and Skipped Arm Day can overlap, so each holds its own entry
+-- and the newest one wins. attack_override is the value in force.
+local attack_overrides = {}
 -- Engine attack% captured when an override is applied while apply() is NOT
 -- running the show. Only used on that path -- see set_attack_override.
+-- Knockback is kept alongside, since the engine's own need not follow the
+-- formula _write_attack uses.
 local attack_override_saved = nil
+local attack_override_saved_kb = nil
+
+-- Speed trap multiplier on top of the upgraded table, owned here for the same
+-- reason: apply() rewrites LevelSpeedMax, so an upgrade landing mid-trap used
+-- to end the trap and the restore then put back a table without the upgrade.
+local speed_factor = nil
+-- LevelSpeedMax as it was when the factor went on, for the paths where apply()
+-- does not write the table.
+local speed_factor_saved = nil
 
 -- Spitter Only floors melee for the whole run. Kept separate from
 -- attack_override so the two compose: the Skipped Arm Day Trap can still
@@ -297,19 +311,44 @@ end
 --- so the value is written directly and the engine's own is remembered for the
 --- restore. A trap that quietly does nothing in one progression mode is worse
 --- than one that is a little less tidy.
-function M.set_attack_override(pct)
+function M.set_attack_override(pct, owner)
+    owner = owner or "trap"
+    for i = #attack_overrides, 1, -1 do
+        if attack_overrides[i].owner == owner then table.remove(attack_overrides, i) end
+    end
+    table.insert(attack_overrides, { owner = owner, pct = tonumber(pct) })
     attack_override = tonumber(pct)
     if _stats_managed() then
-        attack_override_saved = nil
+        attack_override_saved, attack_override_saved_kb = nil, nil
         M.apply()
         return
     end
     local psm = _psm()
     if psm and attack_override_saved == nil then
-        local cur
+        local cur, kb
         pcall(function() cur = psm:get_field("PlayerAttackPercent") end)
+        pcall(function() kb = psm:get_field("PlayerButtobiPercent") end)
         attack_override_saved = tonumber(cur)
+        attack_override_saved_kb = tonumber(kb)
     end
+    _write_attack(attack_override)
+end
+
+--- Unmanaged path only: a level-up or load inside the window writes the
+--- engine's own attack over the override. That value is the new un-buffed
+--- one, so take it as what to restore, then put the override back.
+local function _resync_unmanaged_override()
+    if attack_override == nil or attack_override_saved == nil then return end
+    if _stats_managed() then return end
+    local psm = _psm()
+    if not psm then return end
+    local cur, kb
+    pcall(function() cur = psm:get_field("PlayerAttackPercent") end)
+    pcall(function() kb = psm:get_field("PlayerButtobiPercent") end)
+    cur = tonumber(cur)
+    if cur == nil or cur == attack_override then return end
+    attack_override_saved = cur
+    attack_override_saved_kb = tonumber(kb)
     _write_attack(attack_override)
 end
 
@@ -329,22 +368,37 @@ end
 --- On the managed path this recomputes from baseline plus upgrades rather than
 --- restoring a remembered number, so levelling up mid-trap gives the correct
 --- value back. On the unmanaged path there is nothing to recompute from, so
---- the captured engine value is restored instead.
-function M.clear_attack_override()
+--- the engine's own value is restored instead, re-taken at any level-up or
+--- load inside the window.
+function M.clear_attack_override(owner)
+    owner = owner or "trap"
+    for i = #attack_overrides, 1, -1 do
+        if attack_overrides[i].owner == owner then table.remove(attack_overrides, i) end
+    end
+    local top = attack_overrides[#attack_overrides]
+    if top then
+        -- Another override is still running: hand over to it.
+        attack_override = top.pct
+        if _stats_managed() then M.apply() else _write_attack(attack_override) end
+        return
+    end
     attack_override = nil
+    local saved, saved_kb = attack_override_saved, attack_override_saved_kb
+    attack_override_saved, attack_override_saved_kb = nil, nil
     if _stats_managed() then
-        attack_override_saved = nil
         M.apply()
         return
     end
     if melee_floor then
         _write_attack(melee_floor)
-        attack_override_saved = nil
         return
     end
-    if attack_override_saved then
-        _write_attack(attack_override_saved)
-        attack_override_saved = nil
+    if saved then
+        _write_attack(saved)
+        local psm = _psm()
+        if psm and saved_kb then
+            pcall(function() psm:call("setPlayerButtobiPercent", saved_kb) end)
+        end
     end
 end
 
@@ -360,8 +414,64 @@ end
 
 local function _write_speed_table(t)
     local scaled = {}
-    for i, v in ipairs(SPEED_TABLE_BASE) do scaled[i] = v * t.speed_mul end
+    local factor = speed_factor or 1
+    for i, v in ipairs(SPEED_TABLE_BASE) do scaled[i] = v * t.speed_mul * factor end
     _set_speed_table(scaled)
+end
+
+-- True when apply() writes LevelSpeedMax itself.
+local function _apply_writes_speed()
+    if not _stats_managed() then return false end
+    return progression_mode == "replace" or stat_deltas.speed_mul ~= 0
+end
+
+local function _read_speed_table()
+    local cond = _player_condition()
+    if not cond then return nil end
+    local list
+    pcall(function()
+        list = cond:get_field("<PlayerSetting>k__BackingField")
+            :get_field("MoveSetting"):get_field("LevelSpeedMax")
+    end)
+    if not list then return nil end
+    local out = {}
+    for i = 1, #SPEED_TABLE_BASE do
+        local v
+        pcall(function() v = list:call("get_Item", i - 1) end)
+        out[i] = tonumber(v)
+        if not out[i] then return nil end
+    end
+    return out
+end
+
+--- Scale run speed until cleared. Used by Skipped Leg Day and Cardio.
+---
+--- When apply() owns the table the factor rides on top of baseline plus
+--- upgrades, so an upgrade or level-up mid-trap keeps both. Otherwise the
+--- current table is scaled and the capture is put back on clear.
+function M.set_speed_factor(f)
+    f = tonumber(f) or 1
+    if speed_factor_saved == nil then speed_factor_saved = _read_speed_table() end
+    speed_factor = f
+    if _apply_writes_speed() then
+        M.apply()
+        return
+    end
+    local base = speed_factor_saved or SPEED_TABLE_BASE
+    local scaled = {}
+    for i, v in ipairs(base) do scaled[i] = v * f end
+    _set_speed_table(scaled)
+end
+
+function M.clear_speed_factor()
+    speed_factor = nil
+    local saved = speed_factor_saved
+    speed_factor_saved = nil
+    if _apply_writes_speed() then
+        M.apply()
+        return
+    end
+    _set_speed_table(saved or SPEED_TABLE_BASE)
 end
 
 -- extra_buffs_only: engine base + AP deltas, written only where it differs.
@@ -403,7 +513,7 @@ local function _apply_extra(psm, hpc)
         pcall(function() hpc:call("set_DefaultHitPoint", want.hp_max) end)
     end
 
-    if stat_deltas.speed_mul ~= 0 then _write_speed_table(t) end
+    if stat_deltas.speed_mul ~= 0 or speed_factor then _write_speed_table(t) end
 
     -- Skills: the engine's stay, ours are added.
     _write_skills_additive(psm, _read_field(psm, "PlayerSkill"))
@@ -769,6 +879,7 @@ local function _install_hooks()
                 if Activation.is_active() then
                     log("Save load detected -- reapplying DRAP state")
                 end
+                _resync_unmanaged_override()
                 M.apply()
                 return retval
             end)
@@ -790,6 +901,7 @@ local function _install_hooks()
                 end
             end,
             function(retval)
+                _resync_unmanaged_override()
                 if progression_mode == "replace" then
                     local post = _capture_engine_values()
                     _log_vanilla_overrides(pre_snapshot, post)
