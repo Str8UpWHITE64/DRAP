@@ -405,6 +405,15 @@ class DoorRandomizer:
 
                     break
 
+            # A door left out of every swap keeps its vanilla target, which is
+            # only a pair when the door coming back is also left out. When the
+            # door coming back was swapped, the leftover lands at a doorway that
+            # now leads somewhere else. Pair those leftovers with each other.
+            if not self._pair_leftover_doors(shuffled_doors, used_doors):
+                continue
+            if not self._is_door_level_paired():
+                continue
+
             graph = self.build_adjacency_graph(use_redirects=True)
 
             if not self.is_fully_connected(graph):
@@ -444,6 +453,43 @@ class DoorRandomizer:
         # leak out via self.redirects into export_redirects_for_lua.
         self.redirects = {}
         return None
+
+    @staticmethod
+    def _reverse_door_id(door_id: str) -> str:
+        """SCN_A|B|doorN -> SCN_B|A|doorN, the same doorway walked back."""
+        from_area, to_area, door_num = door_id[len("SCN_"):].split("|")
+        return f"SCN_{to_area}|{from_area}|{door_num}"
+
+    def _landing_door(self, door_id: str) -> str:
+        """The door the player stands at after walking through door_id."""
+        return self._reverse_door_id(self.redirects.get(door_id, door_id))
+
+    def _pair_leftover_doors(self, shuffled_doors: List[str], used_doors: Set[str]) -> bool:
+        orphans = [d for d in shuffled_doors
+                   if d not in used_doors and self._reverse_door_id(d) in used_doors]
+        if not orphans:
+            return True
+        if len(orphans) % 2:
+            return False
+        for _ in range(50):
+            self.rng.shuffle(orphans)
+            pairs = list(zip(orphans[0::2], orphans[1::2]))
+            if all(self.doors[a].from_area != self.doors[b].from_area for a, b in pairs):
+                break
+        else:
+            return False
+        for a, b in pairs:
+            self.redirects[a] = self._reverse_door_id(b)
+            self.redirects[b] = self._reverse_door_id(a)
+        return True
+
+    def _is_door_level_paired(self) -> bool:
+        """Every door's way back must be the door it came from."""
+        for door_id in self.doors:
+            back = self._landing_door(door_id)
+            if back not in self.doors or self._landing_door(back) != door_id:
+                return False
+        return True
 
     def randomize_paired_with_retry(self, max_attempts_per_seed: int = 500, max_reseeds: int = 100) -> Dict[str, str]:
         """Attempts paired mode randomization, reseeding if necessary."""
