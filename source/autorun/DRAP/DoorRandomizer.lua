@@ -1569,6 +1569,11 @@ end
 --- calls areaJump on it -- the same path a real door takes, so everything that
 --- normally runs on a transition still runs.
 ---
+--- The built door's id is "<current scene>|<area_name>|door0", which is often
+--- a real shuffled door, so the redirect hook follows it unless no_redirect
+--- is passed. Every menu and console warp passes it: a warp lands where it
+--- was aimed.
+---
 --- The destination position is used as given. There is no snap-to-ground, so a
 --- wrong one puts the player outside the world; this is a debug tool and a
 --- reload is the recovery.
@@ -1834,7 +1839,7 @@ function M.warp_to_tunnel(spot)
     end
     local info = Shared.SCENE_INFO[entry[1]]
     return M.warp_to(entry[1], entry[2], nil,
-        (info and info.name or entry[1]) .. " / " .. spot)
+        (info and info.name or entry[1]) .. " / " .. spot, { no_redirect = true })
 end
 
 --- The s231->s136 door0 transition, kept as a named shortcut.
@@ -1842,7 +1847,7 @@ function M.warp_to_security_room()
     return M.warp_to("s136",
         { x = 153.19, y = 9.32, z = 216.92 },
         { x = 0.0,    y = 0.93, z = 0.0 },
-        "Security Room")
+        "Security Room", { no_redirect = true })
 end
 
 
@@ -1865,7 +1870,7 @@ _G.drap_warp = function(area, x, y, z, ay)
     end
     local pos = (x and y and z) and { x = x, y = y, z = z } or nil
     local angle = ay and { x = 0.0, y = ay, z = 0.0 } or nil
-    return M.warp_to(area, pos, angle)
+    return M.warp_to(area, pos, angle, nil, { no_redirect = true })
 end
 
 

@@ -1350,6 +1350,17 @@ local warp_door_idx = 1
 local warp_status = nil
 local warp_status_time = 0
 
+--- Warps to a target from DoorRandomizer.get_warp_targets(). The warp's
+--- built door looks like the door from here to the target area, so without
+--- no_redirect a shuffled door sent the player to its randomized target
+--- instead of the spot picked.
+function M.warp_here(target)
+    local DoorRandomizer = require("DRAP/DoorRandomizer")
+    return DoorRandomizer.warp_to(target.area or target.to,
+                                  target.pos, target.angle,
+                                  target.label, { no_redirect = true })
+end
+
 --- Every door in the game, choosable by the area it is in and which door it
 --- is. Debug only, and deliberately above the Door Randomizer check: warping
 --- is for testing a vanilla or unconnected run as much as a randomized one.
@@ -1406,9 +1417,7 @@ local function draw_warp_picker(DoorRandomizer)
     end
 
     if imgui.button("Warp Here") and target then
-        local ok = DoorRandomizer.warp_to(target.area or target.to,
-                                          target.pos, target.angle,
-                                          target.label)
+        local ok = M.warp_here(target)
         warp_status = ok and ("Warped to " .. target.label)
                         or "Warp failed -- see the log"
         warp_status_time = os.clock()
