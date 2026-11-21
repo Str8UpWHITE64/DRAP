@@ -116,6 +116,15 @@ local FLAG_PSYCHO_CAPTURE = 363
 -- sequence waiting for a cutscene that can never play.
 local FLAG_MET_JESSIE = 769
 
+-- EV_EVENT50_A: on for the whole of Overtime. The 72 hours are over there, so
+-- there is no ending left to jump to: a goal still waiting is sent as it is.
+-- Reached without ScoopSanity, where Ending A is still in the run and carries
+-- it into Overtime with the kill counters running.
+local FLAG_OVERTIME = 312
+-- How long 312 has to read on before it is believed. A load can show the last
+-- save's flags for a moment.
+local OVERTIME_CONFIRM_SECONDS = 3.0
+
 -- The mall, already cleared. Measured: 146 + 151 spawns the mall's zombies
 -- already dead, bodies on the ground, and NO Special Forces -- unlike the
 -- 309/311 pair, which brings the soldiers and their music with it.
@@ -225,6 +234,8 @@ local psycho_quiet_since = nil
 local psycho_flags_raised = {}
 -- So the "waiting for Meet Jessie" note is said once, not every frame.
 local jessie_wait_logged = false
+-- os.clock() since which Overtime's flag has read on with an ending waiting.
+local overtime_since = nil
 
 ------------------------------------------------------------
 -- Flags and the clock
@@ -551,6 +562,8 @@ end
 --- sent, the ledger has loaded, and no ending is already waiting.
 function M.can_play_manually()
     if pending_goal_location or deferred_request then return false end
+    -- Nothing to replay in Overtime: the jump is a 72 hour clock write.
+    if flag_is_on(FLAG_OVERTIME) == true then return false end
     local bridge = AP and AP.AP_BRIDGE
     if not (bridge and bridge.is_goal_sent) then return false end
     if bridge.ledger_pending and bridge.ledger_pending() then return false end
@@ -635,6 +648,27 @@ function M.on_frame()
     if not Shared.is_in_game() then return end
     if jumped then return end
 
+    -- Overtime has no 72 hour ending to walk into, and its clock is already
+    -- past the one the jump writes. The run got here through an ending of its
+    -- own, so the goal goes out now. Before the Jessie check: an Overtime
+    -- started from the title menu never sets her flag.
+    local in_overtime = flag_is_on(FLAG_OVERTIME) == true
+    if in_overtime then
+        overtime_since = overtime_since or os.clock()
+        if os.clock() - overtime_since >= OVERTIME_CONFIRM_SECONDS then
+            overtime_since = nil
+            if pending_manual then
+                M.log("manual ending dropped -- there is no ending to replay in Overtime")
+                M.reset()
+            else
+                M.log("Overtime (flag 312 on) -- no 72 hour ending to play")
+                send_pending_goal("312, Overtime")
+            end
+        end
+        return
+    end
+    overtime_since = nil
+
     -- Before Meet Jessie the game discards the flags an ending needs, so
     -- jumping here burns the attempt and finishes nothing.
     if flag_is_on(FLAG_MET_JESSIE) ~= true then
@@ -687,6 +721,7 @@ function M.reset()
     pending_manual = false
     deferred_request = nil
     jessie_wait_logged = false
+    overtime_since = nil
     pending_ending = "b"
     pending_done_flags = ENDING_FLAGS
     jumped = false
