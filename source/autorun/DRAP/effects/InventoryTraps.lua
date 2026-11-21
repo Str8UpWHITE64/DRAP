@@ -120,6 +120,100 @@ local function each_occupied_slot(inv, fn)
 end
 
 ------------------------------------------------------------
+-- Busy hands
+------------------------------------------------------------
+-- A Butterfingers that went off while the player was aiming a throw was
+-- reported to crash the game. Butterfingers and the break trap wait for
+-- Frank's hands to be free instead: the trap stays banked, and a run already
+-- going pauses between items.
+--
+-- Signals, read straight off the player (each seen to rise in game):
+--   hold    motion state tag HOLD: the aim stance with a held item
+--   focus   PlayerActionOrderer.FocusHold: the aim button's own flag
+--   throw   Equipment.IsCurrentLockAttackR1Type, raised by
+--           AttackThrowActionStart and lowered by AttackThrowActionEnd
+-- The photo camera is a different input and is not counted.
+
+local FREE_SECONDS = 0.75         -- hands free this long before acting
+
+local function player_condition()
+    local pm = pm_mgr:get()
+    return pm and Shared.safe(function() return pm:call("get_CurrentPlayerCondition") end)
+end
+
+local function has_state_tag(handle, cond, bit_field)
+    local bit = Shared.safe(function() return cond:get_field(bit_field) end)
+    if not bit or bit == 0 then return false end
+    return Shared.safe(function()
+        return handle:call("hasTagBit(System.UInt32)", bit)
+    end) == true
+end
+
+--- Why Frank's hands are busy, or nil when they are free.
+local function hands_busy_reason()
+    local cond = player_condition()
+    if not cond then return nil end
+
+    local handle = Shared.safe(function() return cond:call("get_StateTagHandle") end)
+    if handle and has_state_tag(handle, cond, "StateTagBitHold") then
+        return "hold"
+    end
+
+    local ord = Shared.safe(function() return cond:call("get_ActionOrderer") end)
+    if ord and Shared.safe(function()
+        return ord:get_field("<FocusHold>k__BackingField")
+    end) == true then
+        return "focus"
+    end
+
+    local eq = Shared.safe(function() return cond:call("get_Equipment") end)
+    if eq and Shared.safe(function()
+        return eq:get_field("<IsCurrentLockAttackR1Type>k__BackingField")
+    end) == true then
+        return "throw"
+    end
+    return nil
+end
+
+-- Sampled every frame from the module's own re.on_frame while a guarded trap
+-- is owed or running: TrapBank only asks once a second, which says nothing
+-- about the frames in between.
+local busy_why = nil        -- latest reason, nil when free
+local free_since = nil      -- os.clock() since when the hands read free
+local waiting_since = nil   -- os.clock() when a trap started waiting
+
+local function track_hands()
+    busy_why = hands_busy_reason()
+    if busy_why then
+        free_since = nil
+    else
+        free_since = free_since or os.clock()
+    end
+end
+
+local function forget_hands()
+    busy_why, free_since = nil, nil
+end
+
+--- True once the hands have been free for FREE_SECONDS. Logs the start and
+--- end of each wait so a deferral is visible in the session log.
+local function hands_free(what)
+    local now = os.clock()
+    if busy_why or not free_since or now - free_since < FREE_SECONDS then
+        if busy_why and not waiting_since then
+            waiting_since = now
+            M.log(string.format("%s waiting: hands busy (%s)", what, busy_why))
+        end
+        return false
+    end
+    if waiting_since then
+        M.log(string.format("%s: hands free after %.1fs", what, now - waiting_since))
+        waiting_since = nil
+    end
+    return true
+end
+
+------------------------------------------------------------
 -- Trap state
 ------------------------------------------------------------
 -- One trap at a time. TrapBank retries a declined fire, so a trap arriving
@@ -307,9 +401,21 @@ end
 -- ticks outside the game. Area changes do not drop is_in_game and do not
 -- need to: inventory() is re-read every step.
 re.on_frame(function()
-    if active and not Shared.is_in_game() then
-        M.log("inventory trap abandoned -- left the game world")
-        active = nil
+    if not Shared.is_in_game() then
+        if active then
+            M.log("inventory trap abandoned -- left the game world")
+            active = nil
+        end
+        forget_hands()
+        return
+    end
+    local owed = Shared.safe(function()
+        return TrapBank.banked(BUTTERFINGERS) + TrapBank.banked(VANISH)
+    end) or 0
+    if active or owed > 0 then
+        track_hands()
+    else
+        forget_hands()
     end
 end)
 
@@ -318,6 +424,12 @@ function M.on_frame()
     if not Shared.is_in_game() then return end
 
     active.frames = active.frames + 1
+    -- Wait out an aim or a throw between items; the wait does not count
+    -- towards the ceiling.
+    if not hands_free(active.kind) then
+        active.frames = active.frames - 1
+        return
+    end
     if active.frames > MAX_FRAMES then
         M.log(string.format("inventory trap (%s) timed out after %d frames",
             tostring(active.kind), active.frames))
@@ -360,9 +472,12 @@ local function guarded(start_fn)
 end
 
 function M.register()
-    TrapBank.register(BUTTERFINGERS, { fire = guarded(start_butterfingers) })
+    -- Last Shot only writes durability and takes nothing out of the hands.
+    TrapBank.register(BUTTERFINGERS, { fire = guarded(start_butterfingers),
+        can_fire = function() return hands_free(BUTTERFINGERS) end })
     TrapBank.register(LAST_SHOT,     { fire = guarded(fire_last_shot) })
-    TrapBank.register(VANISH,        { fire = guarded(start_vanish) })
+    TrapBank.register(VANISH,        { fire = guarded(start_vanish),
+        can_fire = function() return hands_free(VANISH) end })
 
     -- Logs the arrival where every other item's is; TrapBank does the work.
     for _, name in ipairs({ BUTTERFINGERS, LAST_SHOT, VANISH }) do
@@ -383,6 +498,9 @@ _G.drap_trap_butterfingers = function()
     if busy() then M.log("a trap is already running"); return end
     start_butterfingers(inv)
 end
+
+--- Why the inventory traps would wait right now (nil = hands free).
+_G.drap_hands_busy = function() return hands_busy_reason() end
 
 _G.drap_trap_lastshot = function()
     local inv = inventory()
