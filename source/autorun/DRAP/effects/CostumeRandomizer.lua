@@ -67,12 +67,17 @@ end
 
 -- Fire one part swap via the canonical CHANGER.change(charType, costume, part)
 -- primitive. Wrapped in pcall so a single bad costume can't crash the run.
+-- What DRAP last put on each part (0=Body 1=Foot 2=Hat 3=Glasses), for the
+-- gun-raise log line below. nil until DRAP changes that part.
+local worn = {}
+
 local function fire_change(part, id)
     local changer = get_changer()
     if not changer then return false end
     local ok = pcall(function()
         changer:call("change", FRANK_CHAR, id, part)
     end)
+    if ok then worn[part] = id; worn.naked = nil end
     return ok
 end
 
@@ -100,10 +105,12 @@ end
 function M.set_naked()
     local changer = get_changer()
     if not changer then return false end
-    return pcall(function()
+    local ok = pcall(function()
         changer:call("change2Naked(app.solid.CharacterDefine.CharacterType)",
             FRANK_CHAR)
     end)
+    if ok then worn = { naked = true } end
+    return ok
 end
 
 -- Pick + apply a random outfit. Returns true if attempted, false if the
@@ -241,6 +248,57 @@ local function cycle_step()
     cycle.next_at = os.clock() + cycle.interval
 end
 
+-- Gun-raise log line. A player saw Frank's gun point up and to the left of the
+-- crosshair at some point with costume randomization on, and the costume could
+-- not be told from the log. Each time the gun comes up (PlayerActionOrderer
+-- FocusHold rising), log the costume DRAP last put on and how far the gun's aim
+-- joint points from the crosshair target. A normal aim reads about 2 degrees.
+-- Read only: two getters on the held gun, once per raise.
+local AIM_OFF_DEG = 10
+local aim = { up = false, since = nil, logged = false, frame = 0 }
+
+local function worn_text()
+    if worn.naked then return "naked" end
+    local function v(p) return worn[p] ~= nil and tostring(worn[p]) or "-" end
+    return string.format("body=%s foot=%s hat=%s glasses=%s", v(0), v(1), v(2), v(3))
+end
+
+local function gun_off_deg(go)
+    local eq = go:call("getComponent(System.Type)", sdk.typeof("app.solid.survivor.Equipment"))
+    local gun = eq and eq:call("get_CurrentEquipedGun")
+    if not gun then return nil end
+    local m = gun:call("get_AimJointWorldMatrix")
+    local tgt = gun:call("getFireTargetPositionCamera", 1.0)
+    if not m or not tgt then return nil end
+    local z, p = m[2], m[3]
+    local dx, dy, dz = tgt.x - p.x, tgt.y - p.y, tgt.z - p.z
+    local dl = math.sqrt(dx * dx + dy * dy + dz * dz)
+    local zl = math.sqrt(z.x * z.x + z.y * z.y + z.z * z.z)
+    if dl < 1e-4 or zl < 1e-4 then return nil end
+    local c = (z.x * dx + z.y * dy + z.z * dz) / (dl * zl)
+    return math.deg(math.acos(math.max(-1, math.min(1, c))))
+end
+
+local function watch_aim()
+    aim.frame = aim.frame + 1
+    if aim.frame % 6 ~= 0 then return end
+    if next(worn) == nil then return end   -- DRAP never dressed Frank this session
+    local pm = sdk.get_managed_singleton(PM_TYPE)
+    local go = pm and pm:call("get_CurrentPlayer")
+    local ord = go and go:call("getComponent(System.Type)",
+        sdk.typeof("app.solid.survivor.player.PlayerActionOrderer"))
+    local up = ord and ord:call("get_FocusHold") == true
+    if not up then aim.up = false; return end
+    if not aim.up then aim.up, aim.since, aim.logged = true, os.clock(), false end
+    -- let the raise motion finish before reading
+    if aim.logged or os.clock() - aim.since < 0.5 then return end
+    aim.logged = true
+    local deg = gun_off_deg(go)
+    if deg == nil then return end
+    local line = string.format("gun raised: %s, aim %.1f deg off the crosshair", worn_text(), deg)
+    if deg > AIM_OFF_DEG then log.warn(line .. " -- OFF") else log.debug(line) end
+end
+
 -- Per-frame waiter that drives starting-costume application once the player
 -- is spawned. Registered at module load (registering re.on_frame from within
 -- another on_frame disrupts REFramework's iteration).
@@ -255,6 +313,7 @@ re.on_frame(function()
         end
     end
     cycle_step()
+    pcall(watch_aim)
 end)
 
 -- Configure from slot data. Called from AP_DRDR_main on slot-connect.
