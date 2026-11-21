@@ -491,6 +491,16 @@ local function on_save_read()
     -- EXPECTED to be absent now -- that is the engine's designed exclusion
     -- (field-verified: trap corpses drop cleanly, no blanks) -- so it goes
     -- to an INFO note, not the damage line.
+    --
+    -- An empty block (no records, npcnum 0) is a new game after Back to
+    -- Title, not a damaged load: the old world's records are rightly gone.
+    -- Note it and drop the old write so the next read compares fresh.
+    if last_write and s.total == 0 and s.blanks == 0 and npcnum == 0 then
+        M.log(string.format(
+            "empty NPC block read (new game); %d record(s) from the previous"
+                .. " world's last write not compared", last_write.total))
+        last_write = nil
+    end
     if last_write then
         local lost, expected = {}, {}
         for stype, n in pairs(last_write.stypes) do
