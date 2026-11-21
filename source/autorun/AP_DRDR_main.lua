@@ -897,6 +897,8 @@ local function try_reapply_if_ready()
                 AP.ScoopUnlocker.reset_for_new_game()
                 AP.EventTracker.reset_sent()
                 AP.NpcTracker.reset_world("new game")
+                -- "Turned hostile" is logged once per survivor per world.
+                AP.effects.PsychoHostility.reset()
                 -- The rescues SurvivorScoopCompletion remembers are the old
                 -- world's too. Left in place, the reapply below completes
                 -- every scoop whose roster was rescued last game, and A

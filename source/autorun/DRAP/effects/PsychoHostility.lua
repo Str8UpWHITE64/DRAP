@@ -1,6 +1,11 @@
 -- DRAP/effects/PsychoHostility.lua
 -- Psycho Mode: survivors turn on the player once their scoop starts.
 --
+-- "Starts" depends on the seed. Under ScoopSanity a scoop is an item, and its
+-- survivors turn once it is unlocked. Without ScoopSanity no scoop is ever an
+-- item: the game starts each one on its own clock and places the survivors
+-- when their area loads, so a target turns as soon as they are there to meet.
+--
 -- setLiveState(RAGE) is the same call the Hostile NPC Trap uses. Confirmed on
 -- LIVE survivors rather than freshly spawned ones: the write holds, via the
 -- NpcBaseInfo surface alone, for as long as it was watched.
@@ -18,8 +23,9 @@
 --
 -- Covers all 48 targets, not just the ones in scoops: Bill Brenton and the
 -- two Meyers have no scoop of their own. Those three are targets from the
--- moment they exist; the rest wait for their scoop to unlock. A survivor who
--- is dead, or whose scoop is done, is left alone.
+-- moment they exist; the rest wait for their scoop to start. The dead are
+-- left alone, and so is anyone delivered to the Security Room once their
+-- scoop is done.
 
 local Shared = require("DRAP/Shared")
 local SharedData = require("DRAP/SharedData")
@@ -35,6 +41,9 @@ local npc_mgr = M:add_singleton("npc", NPC_MANAGER_TYPE)
 -- disagrees and has never been exercised for this value.
 local LIVE_STATE_RAGE = 12
 local LIVE_STATE_DEFECT = 7
+-- Delivered: walking into the Security Room, and settled in it.
+local LIVE_STATE_ENTER_SAFE = 3
+local LIVE_STATE_SAFE = 4
 
 -- NpcBaseInfo hp field, read the way NpcTracker does. mLiveState is not a
 -- liveness signal (a corpse keeps the state it died with), and isDead alone
@@ -104,6 +113,12 @@ end
 ---
 --- A target with a scoop turns hostile once that scoop is unlocked and stays
 --- that way until it resolves. A target without one has nothing to wait for.
+---
+--- Without ScoopSanity nothing is ever unlocked, because scoops are not items.
+--- The game runs them by the clock and only makes a survivor's record when it
+--- places them, so every unresolved target counts and make_hostile finds the
+--- ones who are really there. Waiting for an unlock left all 45 friendly for
+--- the whole run.
 local function scoop_of_survivor()
     local map = {}
     for scoop_name, roster in pairs(SharedData.scoop_survivors()) do
@@ -112,38 +127,79 @@ local function scoop_of_survivor()
     return map
 end
 
+-- Survivor scoops only. A Psychopath scoop is done when the psychopath is,
+-- whatever became of the hostages, so "done" says nothing about them.
+local _survivor_scoops = nil
+
+local function is_survivor_scoop(scoop_name)
+    if not _survivor_scoops then
+        _survivor_scoops = {}
+        local rows = SharedData.scoops()
+        if type(rows) == "table" then
+            for _, s in ipairs(rows) do
+                if s.name and s.category == "Survivor" then
+                    _survivor_scoops[s.name] = true
+                end
+            end
+        end
+    end
+    return _survivor_scoops[scoop_name] == true
+end
+
+--- Returns the targets (stype -> name) and, beside them, the ones whose scoop
+--- is marked done (stype -> true).
+---
+--- A survivor scoop is done when its people are all killed or all delivered,
+--- and that is remembered with the seed. Loading a save from before the kill
+--- brings them back alive with the scoop still marked done, and they used to
+--- be left friendly for the rest of the run. So a done survivor scoop no
+--- longer rules its people out: make_hostile leaves the delivered ones be,
+--- and the dead are skipped as always.
 local function current_targets()
     local out = {}
+    local done = {}
     local su = AP and AP.ScoopUnlocker
     local pg = AP and AP.effects and AP.effects.PsychoGoalEffects
     if not (su and pg and pg.all_targets) then return out end
 
     local owner = scoop_of_survivor()
+    local scoops_are_items = true
+    pcall(function()
+        scoops_are_items = su.is_scoop_sanity_enabled() == true
+    end)
     for _, name in ipairs(pg.all_targets()) do
         local scoop_name = owner[name]
         if HOSTILITY_EXEMPT[name] then goto continue end
         local active
+        local scoop_done = false
         if not scoop_name then
             -- No scoop to unlock, so they are a target from the moment they
             -- exist.
             active = true
         else
             local ok = pcall(function()
-                active = su.has_received_scoop(scoop_name)
-                    and not su.is_scoop_completed(scoop_name)
+                active = not scoops_are_items
+                    or su.has_received_scoop(scoop_name)
+                scoop_done = su.is_scoop_completed(scoop_name) == true
             end)
             if not ok then active = false end
+            if scoop_done and not is_survivor_scoop(scoop_name) then
+                active = false
+            end
         end
         if active then
             local stype = name_to_stype(name)
-            if stype then out[stype] = name end
+            if stype then
+                out[stype] = name
+                if scoop_done then done[stype] = true end
+            end
         end
         ::continue::
     end
-    return out
+    return out, done
 end
 
-local function make_hostile(mgr, stype, name)
+local function make_hostile(mgr, stype, name, scoop_done)
     local info = Shared.safe(function()
         return mgr:call("searchInformation", stype)
     end)
@@ -159,6 +215,11 @@ local function make_hostile(mgr, stype, name)
     -- Angry either way: DEFECT is where the engine puts a raged survivor who
     -- has been shot. Only a friendly state needs correcting.
     if state == LIVE_STATE_RAGE or state == LIVE_STATE_DEFECT then return end
+    -- Their scoop is done and they are in the Security Room: delivered.
+    if scoop_done and (state == LIVE_STATE_ENTER_SAFE
+            or state == LIVE_STATE_SAFE) then
+        return
+    end
 
     local ok = pcall(function() info:call("setLiveState", LIVE_STATE_RAGE) end)
     if ok and not raged[stype] then
@@ -175,8 +236,9 @@ function M.on_frame()
     local mgr = npc_mgr:get()
     if not mgr then return end
 
-    for stype, name in pairs(current_targets()) do
-        make_hostile(mgr, stype, name)
+    local targets, done = current_targets()
+    for stype, name in pairs(targets) do
+        make_hostile(mgr, stype, name, done[stype])
     end
 end
 
@@ -190,7 +252,7 @@ _G.drap_psycho_hostility = function()
         M.log("psycho mode is off -- nobody is being made hostile")
         return
     end
-    local targets = current_targets()
+    local targets = (current_targets())
     local n = 0
     for _ in pairs(targets) do n = n + 1 end
     M.log(string.format("%d live target(s) right now", n))
