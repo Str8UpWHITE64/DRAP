@@ -120,12 +120,17 @@ local function door_is_locked(origin_code, destination_code)
     return LOCKED_SCENES[destination_code] == true
 end
 
--- Where this door leads right now. Only Door Locks needs the answer: with the
--- option off every area key is precollected, so the vanilla target and the
--- real one are both unlocked and asking would change nothing.
+-- Where this door leads right now. A static redirect (the Cultists' Hideout
+-- exit) counts in every mode, the same way the crossing applies it first.
+-- Past that only Door Locks needs the answer: with the option off every area
+-- key is precollected for shuffled doors, so the vanilla target and the real
+-- one are both unlocked and asking would change nothing.
 local function effective_destination(level_path, jump_name, hit_data)
-    if not door_locks_enabled then return jump_name end
     local DR = AP and AP.DoorRandomizer
+    local static_to = DR and DR.static_destination
+        and DR.static_destination(level_path, jump_name, hit_data)
+    if static_to then return static_to end
+    if not door_locks_enabled then return jump_name end
     if not (DR and DR.resolve_destination) then return jump_name end
     return DR.resolve_destination(level_path, jump_name, hit_data) or jump_name
 end
@@ -377,6 +382,12 @@ function M.unlock_scene(scene_code)
     -- Try to rescan now, but also flag for retry if managers aren't ready
     pending_rescan = true
     rescan_current_area_doors()
+end
+
+--- Judge the current area's doors again on the next frame, for a change the
+--- lock state does not see (a redirect added or removed).
+function M.request_rescan()
+    pending_rescan = true
 end
 
 function M.is_scene_locked(scene_code)

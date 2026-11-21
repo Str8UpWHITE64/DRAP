@@ -1487,6 +1487,25 @@ function M.resolve_destination(level_path, vanilla_jump_name, hit_data_obj)
     return vanilla_jump_name, door_id
 end
 
+--- Where a static redirect sends this door, or nil when none applies. Only the
+--- table form: a function redirect decides at the crossing, so it has no
+--- answer ahead of it.
+function M.static_destination(level_path, vanilla_jump_name, hit_data_obj)
+    if not (level_path and vanilla_jump_name) then return nil end
+    local door_no = 0
+    if hit_data_obj and discover_hit_data_fields() then
+        local v = read_hit_data_field(hit_data_obj, "mDoorNo")
+        if v then door_no = v end
+    end
+    local door_id = tostring(level_path) .. "|" .. tostring(vanilla_jump_name)
+                    .. "|door" .. tostring(door_no)
+    local redirect = STATIC_REDIRECTS[door_id]
+    if type(redirect) == "table" and redirect.target_area then
+        return (tostring(redirect.target_area):gsub("^SCN_", ""))
+    end
+    return nil
+end
+
 --- Returns whether the hook is installed
 function M.is_hook_installed()
     return hook_installed

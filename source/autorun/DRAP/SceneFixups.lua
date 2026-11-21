@@ -594,28 +594,36 @@ local function fixup_s100_all()
     return fixup_s100() and fence_done
 end
 
---- ScoopSanity plus an activated session (connect or drap_activate_debug).
+--- An active session (a slot connected, or drap_activate_debug), in every
+--- mode. The area keys lock Leisure Park with or without ScoopSanity, and the
+--- logic counts on this exit landing in Paradise Plaza either way. Not the
+--- ScoopUnlocker's activation: that one only ever turns on under ScoopSanity.
 local function hideout_redirect_wanted()
-    local su = get_scoop_unlocker()
-    return su ~= nil
-        and su.is_scoop_sanity_enabled and su.is_scoop_sanity_enabled()
-        and su.is_ap_activated and su.is_ap_activated()
-        or false
+    return Activation.is_active() == true
+end
+
+-- The door locks judge a door by where it leads, so they have to look again
+-- once the redirect is in or out: judged against Leisure Park, a locked
+-- Leisure Park shuts the only way out of the hideout.
+local function rejudge_doors()
+    local dsl = _G.AP and _G.AP.DoorSceneLock
+    if dsl and dsl.request_rescan then pcall(dsl.request_rescan) end
 end
 
 local function fixup_s504()
     local dr = _G.AP and _G.AP.DoorRandomizer
     if not dr or not dr.add_static_redirect then return true end
 
-    -- Only ScoopSanity under an active AP or debug session redirects the
-    -- exit; elsewhere the redirect and its toast would be false.
-    -- Drop one registered before the session went dormant.
+    -- Only an active AP or debug session redirects the exit; a vanilla run
+    -- keeps the vanilla door. Drop one registered before the session went
+    -- dormant.
     if not hideout_redirect_wanted() then
         if dr.remove_static_redirect then
             for _, door_id in ipairs(HIDEOUT_EXIT_DOOR_IDS) do
                 pcall(dr.remove_static_redirect, door_id)
             end
         end
+        rejudge_doors()
         return true
     end
 
@@ -627,6 +635,7 @@ local function fixup_s504()
     for _, door_id in ipairs(HIDEOUT_EXIT_DOOR_IDS) do
         dr.add_static_redirect(door_id, HIDEOUT_EXIT_TARGET)
     end
+    rejudge_doors()
     log("s504: hideout exit redirected to Paradise Plaza")
     return true
 end
@@ -854,6 +863,7 @@ _G.drap_hideout_exit = function(on)
                 pcall(dr.remove_static_redirect, door_id)
             end
         end
+        rejudge_doors()
         log("hideout exit back to vanilla")
         return false
     end
@@ -862,6 +872,7 @@ _G.drap_hideout_exit = function(on)
     for _, door_id in ipairs(HIDEOUT_EXIT_DOOR_IDS) do
         dr.add_static_redirect(door_id, HIDEOUT_EXIT_TARGET)
     end
+    rejudge_doors()
     log(string.format("hideout exit -> %s (%.2f, %.2f, %.2f)",
         HIDEOUT_EXIT_TARGET.target_area,
         HIDEOUT_EXIT_TARGET.target_pos.x,
