@@ -797,12 +797,14 @@ local function queens_unlocked()
 end
 
 --- Held off before the item and on after. Off is enforced as well as on: the
---- game turns it on by itself once Jessie is met, so leaving it alone would
---- let queens spawn anyway.
+--- game turns it on by itself on Day 2, so leaving it alone would let queens
+--- spawn anyway. In Overtime it is only ever turned on (see the
+--- queen-spawning policy in FlagPolicies).
 local function enforce_queen_spawning()
     local want_on = queens_unlocked()
     local is_on = raw_check_flag(QUEEN_SPAWN_FLAG)
     if want_on == is_on then return end
+    if not want_on and State.is_endgame_reached() then return end
     if want_on then
         currently_unlocking = true
         raw_set_flag_on(QUEEN_SPAWN_FLAG)
@@ -929,9 +931,12 @@ end
 -- The legacy write loops. Authoritative while the reconciler runs in
 -- shadow mode; deleted once shadow shows sustained agreement.
 local function enforce_flags_legacy()
-    -- Overtime enforces nothing. See the note in FlagPolicies where the
-    -- endgame policy used to be.
-    if State.is_endgame_reached() then return end
+    -- Overtime enforces nothing but queen spawning. See the note in
+    -- FlagPolicies where the endgame policy used to be.
+    if State.is_endgame_reached() then
+        enforce_queen_spawning()
+        return
+    end
 
     enforce_blacklist()
     enforce_queen_spawning()

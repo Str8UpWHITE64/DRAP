@@ -75,7 +75,8 @@ function M.build(deps)
     local function policy(p) table.insert(policies, p) end
 
     ----------------------------------------------------------------
-    -- Nothing is claimed in Overtime, deliberately. The game already puts
+    -- Nothing is claimed in Overtime, deliberately, with one exception:
+    -- queen-spawning turns 315 on once the Queen is held. The game already puts
     -- the world in the state Overtime needs on the way in: a vanilla save
     -- measured at the Overtime spawn had 301, 2322, 265, 355, 2052 and 514
     -- already on, with no mod running at all.
@@ -135,10 +136,20 @@ function M.build(deps)
     policy{
         name = "queen-spawning", priority = 80, unshielded = true,
         collect = function(ctx, claim)
-            if ctx.endgame or not ctx.activated then return end
             if not D.queen_spawn_flag then return end
-            -- Off is claimed as well as on: meeting Jessie turns this on by
-            -- itself, so not claiming it would let queens spawn anyway.
+            -- The one claim made in Overtime, and only ever "on". Holding
+            -- 315 off through the 72 hours carries it into Overtime off, and
+            -- nothing in Overtime turns it back on, so a Queen received
+            -- there spawned no queens and the Isabela hand-ins could not be
+            -- finished. Vanilla keeps 315 on for the whole of Overtime, so
+            -- this is the vanilla state, not a new one.
+            if ctx.endgame then
+                if ctx.queens_unlocked then claim(D.queen_spawn_flag, "on") end
+                return
+            end
+            if not ctx.activated then return end
+            -- Off is claimed as well as on: the game turns this on by
+            -- itself on Day 2, so not claiming it would let queens spawn anyway.
             claim(D.queen_spawn_flag, ctx.queens_unlocked and "on" or "off")
         end,
     }
