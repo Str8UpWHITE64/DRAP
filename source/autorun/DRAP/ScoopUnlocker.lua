@@ -3866,7 +3866,20 @@ function M.on_frame()
     -- ScoopSanity: keep time freeze matching game state (past stairs or Meet
     -- Jessie). Gameplay-gated like the reload detector -- title-screen flags
     -- read confirmed-false and the unfreeze branch used to fire on every exit.
-    if in_game and scoop_sanity_enabled and efm_mgr:get() then
+    -- Not in Overtime: Overtime runs its own clock, and nothing there would
+    -- ever lift the freeze. An Overtime reached through the 72 hours only ran
+    -- because the ending writes the clock, and a start from the title menu
+    -- (263/264 on, 769 off) stood frozen at Day 4 20:00. A freeze carried in
+    -- from the 72 hours is released here, so a reload does not restore it.
+    if in_game and scoop_sanity_enabled and efm_mgr:get()
+            and State.is_endgame_reached() then
+        if State.is_time_frozen() then
+            State.set_time_frozen(false)
+            M.log("Overtime: ScoopSanity time freeze released")
+            if on_time_unfreeze_callback then pcall(on_time_unfreeze_callback) end
+            save_state()
+        end
+    elseif in_game and scoop_sanity_enabled and efm_mgr:get() then
         local past_stairs = raw_check_flag(NEW_GAME_FLAGS[1]) and raw_check_flag(NEW_GAME_FLAGS[2])
         local jessie_on = raw_check_flag(JESSIE_FLAG)
 
