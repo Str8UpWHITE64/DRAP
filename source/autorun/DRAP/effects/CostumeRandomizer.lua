@@ -19,7 +19,10 @@ local POOL = {
     body_regular_hi = 42,                        -- IDs 0..42
     body_dlc_hi     = 62,                        -- IDs 0..62 when DLC enabled
     foot            = { lo = 0, hi = 9 },        -- IDs 0..9
-    hat             = { lo = 0, hi = 19 },       -- IDs 0..19
+    -- Hats 0..19 except 6, 12, 13 and 18: those leave the pause-menu Frank
+    -- without a head, and the game drops a costume with hat 6 on a save load
+    -- ("The costume Frank was wearing has been deleted").
+    hat_set         = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 14, 15, 16, 17, 19 },
     glasses_set     = { 0, 1, 2, 3, 4, 5, 6, 7, 10 },  -- non-contiguous (0 = "no glasses")
 }
 
@@ -133,7 +136,7 @@ function M.do_random_swap()
 
     -- 2. Regular body: also randomize accessories.
     local foot    = math.random(POOL.foot.lo, POOL.foot.hi)
-    local hat     = math.random(POOL.hat.lo, POOL.hat.hi)
+    local hat     = POOL.hat_set[math.random(1, #POOL.hat_set)]
     local glasses = POOL.glasses_set[math.random(1, #POOL.glasses_set)]
     fire_change(1, foot)
     fire_change(2, hat)
@@ -411,7 +414,8 @@ end
 
 -- drap_costume_cycle_hats([interval])
 _G.drap_costume_cycle_hats = function(interval)
-    start_cycle(2, "hat", range(POOL.hat.lo, POOL.hat.hi), interval)
+    -- every id, the excluded ones too: this is the tool for finding bad ones
+    start_cycle(2, "hat", range(0, 19), interval)
 end
 
 -- drap_costume_cycle_glasses([interval])
