@@ -132,6 +132,12 @@ local vehicle_door = { next_check = 0, shown = false, shown_at = 0, was_down = f
     block = false, block_until = 0, refused = 0, force = false, offered = nil,
     targets = {}, inter_hit = nil, signed = 0, arrived = {} }
 
+-- One line per door load: where it went, the vehicle-door state at the jump,
+-- the vehicles and Frank's outfit. Recorded by the areaJump hook as plain Lua
+-- and written from the next frame. added/refused count since the last door.
+local door_load_note = nil
+local door_load_counts = { added = 0, refused = 0 }
+
 -- How far past the walking arrival point, in the direction Frank walks out,
 -- a vehicle is put after the prompt, so it stands clear of the door and the
 -- wall around it. Keyed "<from>|<to>" with a default.
@@ -565,7 +571,10 @@ local function set_vehicle_arrival(hd, vtype, dest, from)
     local ok = pcall(function()
         entry:set_field("VehiclePos", pos)
         entry:set_field("VehicleRot", rot)
-        if not door_has_vehicle_entry(hd, vtype) then list:call("Add", entry) end
+        if not door_has_vehicle_entry(hd, vtype) then
+            list:call("Add", entry)
+            door_load_counts.added = door_load_counts.added + 1
+        end
     end)
     return ok and door_has_vehicle_entry(hd, vtype)
 end
@@ -594,6 +603,7 @@ local function install_getoff_block()
                     function(args)
                         if vehicle_door.block or os.clock() < vehicle_door.block_until then
                             vehicle_door.refused = vehicle_door.refused + 1
+                            door_load_counts.refused = door_load_counts.refused + 1
                             return sdk.PreHookResult.SKIP_ORIGINAL
                         end
                     end,
@@ -1157,6 +1167,7 @@ local function install_hook()
                     -- Check for redirect -- static redirects (always-on,
                     -- gameplay-driven) take precedence over slot-data ones.
                     local was_redirected = false
+                    local moved_n = 0
                     local redirect_target = nil
                     local active_redirect = nil
                     if not bypass_redirects then
@@ -1205,6 +1216,7 @@ local function install_hook()
                             redirect_count = redirect_count + 1
                             -- a prompt jump has put its own arrival spot on the door
                             local moved = (vehicle_door_jump or vehicle_door.force) and 0 or retarget_vehicle_jumps(hit_data_mo, active_redirect)
+                            moved_n = moved
                             M.log(string.format("Redirected %s -> %s (was: %s)%s",
                                 door_id, get_scene_name(redirect_target), get_scene_name(original_dest),
                                 moved > 0 and string.format(", %d vehicle arrival(s) moved", moved) or ""))
@@ -1277,6 +1289,14 @@ local function install_hook()
 
                     local vanilla_area_no_old = area_index
                     local vanilla_area_no = area_jump_name_to_area_no(original_dest)
+
+                    door_load_note = {
+                        door = door_id, to = tostring(final_area_jump_name):gsub("^SCN_", ""),
+                        redirected = final_was_redirected, moved = moved_n,
+                        armed = vehicle_door.offered, force = vehicle_door.force, prompt_jump = vehicle_door_jump,
+                        added = door_load_counts.added, refused = door_load_counts.refused,
+                    }
+                    door_load_counts.added, door_load_counts.refused = 0, 0
 
                     M.last_transition = {
                         door_id = door_id,
@@ -1897,9 +1917,56 @@ end
 -- Per-frame Update
 ------------------------------------------------------------
 
+local RIDE_NAMES = { [0] = "none", "sedan", "sports car", "box truck", "Humvee", "motorcycle", "bicycle", "cart" }
+
+local function ride_name(t)
+    t = Shared.to_int(t)
+    return t and (RIDE_NAMES[t] or tostring(t)) or "?"
+end
+
+-- The game's record of the last vehicle, as text. A door taken on foot
+-- clears it before the next frame, so it is read twice a second while in
+-- game and the line uses the reading from before the door.
+local last_vehicle_text = "none"
+local last_vehicle_next = 0
+
+local function read_last_vehicle()
+    local gm = sdk.get_managed_singleton("app.solid.gamemastering.GameManager")
+    local li = gm and Shared.safe(function() return gm:get_field("mLastVehicleInfo") end)
+    if not li then return "none" end
+    local t = Shared.safe(function() return li:get_field("VehicleType") end)
+    if Shared.to_int(t) == 0 then return "none" end
+    local on = Shared.safe(function() return li:get_field("RideOn") end)
+    local area = Shared.safe(function() return li:get_field("CurrentAreaIndex") end)
+    return string.format("%s (%s, area %s)", ride_name(t), on == true and "aboard" or "parked", tostring(area))
+end
+
+-- Writes the line door_load_note holds. Reads only: one field and the
+-- costume module's own record.
+local function log_door_load()
+    local n = door_load_note
+    if not n then return end
+    door_load_note = nil
+    local last = last_vehicle_text
+    local Costume = package.loaded["DRAP/effects/CostumeRandomizer"]
+    local outfit = (Costume and Costume.worn_text and Shared.safe(Costume.worn_text)) or "?"
+    M.log(string.format("Door load %s -> %s%s: riding %s, last vehicle %s, vehicle door %s%s, arrivals added %d, moved %d, get-offs refused %d, outfit %s",
+        n.door, n.to, n.redirected and " (redirected)" or "", ride_name(ridden_type()), last,
+        n.armed and ("armed " .. n.armed) or "not armed", n.prompt_jump and " (its own jump)" or "",
+        n.added, n.moved, n.refused, outfit))
+end
+
 function M.on_frame()
+    -- first, so the line is out before the new area loads
+    pcall(log_door_load)
     if not Shared.is_in_game() then
         return
+    end
+    local now = os.clock()
+    if now >= last_vehicle_next then
+        last_vehicle_next = now + 0.5
+        local ok, text = pcall(read_last_vehicle)
+        if ok then last_vehicle_text = text end
     end
 
     if not hook_installed and not hook_install_attempted then

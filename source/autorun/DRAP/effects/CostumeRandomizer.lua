@@ -103,6 +103,15 @@ function M.set_part(part, id)
     return fire_change(part, id)
 end
 
+-- What DRAP last put on Frank, as text for a log line ("vanilla" when DRAP has
+-- changed nothing). Plain Lua, no game calls.
+function M.worn_text()
+    if worn.naked then return "naked" end
+    if not next(worn) then return "vanilla" end
+    local function p(i) return worn[i] ~= nil and tostring(worn[i]) or "-" end
+    return string.format("body=%s foot=%s hat=%s glasses=%s", p(0), p(1), p(2), p(3))
+end
+
 -- True when Frank exists and can be dressed. Traps use this to decline and be
 -- re-banked rather than firing into a title screen.
 function M.player_ready()
