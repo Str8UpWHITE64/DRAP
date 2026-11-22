@@ -59,6 +59,12 @@ local hit_data_td = nil
 local DOOR_REDIRECTS = {}
 local STATIC_REDIRECTS = {}
 
+-- VANILLA_HOLDS: doors that keep their vanilla target for now, whatever slot
+-- data says (door_id -> true). Plain booleans, set from a frame by the module
+-- that owns the reason, because the areaJump hook must not call into the game
+-- to decide. Static redirects still apply; only the shuffle is held off.
+local VANILLA_HOLDS = {}
+
 local randomization_enabled = false
 local suppressed = false  -- temporary; e.g. during escort missions
 
@@ -1175,7 +1181,14 @@ local function install_hook()
                     end
                     if (not active_redirect) and not bypass_redirects
                         and randomization_enabled and not suppressed then
-                        active_redirect = DOOR_REDIRECTS[door_id]
+                        if VANILLA_HOLDS[door_id] then
+                            if DOOR_REDIRECTS[door_id] then
+                                M.log(string.format("Kept %s on its vanilla target (%s): held",
+                                    door_id, get_scene_name(original_dest)))
+                            end
+                        else
+                            active_redirect = DOOR_REDIRECTS[door_id]
+                        end
                     end
 
                     -- Static redirects may be either a table or a function
@@ -1500,11 +1513,35 @@ function M.resolve_destination(level_path, vanilla_jump_name, hit_data_obj)
 
     local door_id = tostring(level_path) .. "|" .. tostring(vanilla_jump_name)
                     .. "|door" .. tostring(door_no)
-    local redirect = DOOR_REDIRECTS[door_id]
+    local redirect = (not VANILLA_HOLDS[door_id]) and DOOR_REDIRECTS[door_id] or nil
     if redirect and redirect.target_area then
         return tostring(redirect.target_area), door_id
     end
     return vanilla_jump_name, door_id
+end
+
+--- Keep a door on its vanilla target (on = true) or give it back to the
+--- shuffle (on = false). Returns whether the hold changed.
+function M.set_vanilla_hold(door_id, on)
+    if type(door_id) ~= "string" then return false end
+    on = on == true or nil
+    if VANILLA_HOLDS[door_id] == on then return false end
+    VANILLA_HOLDS[door_id] = on
+    M.log(string.format("%s: %s", door_id,
+        on and "held on its vanilla target" or "back to its shuffled target"))
+    return true
+end
+
+--- Whether a door from scene_code ("s401") to target_code ("s400") is held on
+--- its vanilla target. Any door number: callers that only know the pair.
+function M.is_vanilla_held(scene_code, target_code)
+    if not (scene_code and target_code) then return false end
+    local prefix = "SCN_" .. tostring(scene_code):gsub("^SCN_", "") .. "|"
+        .. tostring(target_code):gsub("^SCN_", "") .. "|door"
+    for door_id in pairs(VANILLA_HOLDS) do
+        if door_id:sub(1, #prefix) == prefix then return true end
+    end
+    return false
 end
 
 --- Where a static redirect sends this door, or nil when none applies. Only the

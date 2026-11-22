@@ -640,6 +640,54 @@ local function fixup_s504()
     return true
 end
 
+-- Overtime's Special Forces come with the cutscene that plays on reaching
+-- North Plaza from Carlito's Hideout: it raises 146 (EV_EVS22), and the
+-- Special Forces enemy set needs 146 on and 151 off. Shuffled, the hideout's
+-- North Plaza door goes elsewhere, the cutscene never plays and they never
+-- come. So from the start of Overtime (312) until 146 is on, that door keeps
+-- its vanilla target. Judged on the flags, so a reload or a second visit
+-- before the cutscene gets the same door. Looked at again every second while
+-- in the hideout rather than once on the load: a load can show the previous
+-- save's flags for a moment.
+local OVERTIME_FLAG = 312
+local SPECIAL_FORCES_FLAG = 146
+local HIDEOUT_SCENE = "SCN_s401"
+local HIDEOUT_NP_DOOR_ID = "SCN_s401|s400|door0"
+local HIDEOUT_NP_CHECK_SECONDS = 1.0
+local hideout_np_checked_at = -math.huge
+
+local function event_flag(id)
+    local efm = sdk.get_managed_singleton("app.solid.gamemastering.EventFlagsManager")
+    if not efm then return nil end
+    local ok, v = pcall(function() return efm:call("evFlagCheck", id) end)
+    if not ok then return nil end
+    return v == true
+end
+
+local function watch_hideout_np_door()
+    local now = os.clock()
+    if now - hideout_np_checked_at < HIDEOUT_NP_CHECK_SECONDS then return end
+    hideout_np_checked_at = now
+
+    local dr = _G.AP and _G.AP.DoorRandomizer
+    if not (dr and dr.set_vanilla_hold) then return end
+    local am = sdk.get_managed_singleton("app.solid.gamemastering.AreaManager")
+    if not am then return end
+    local path
+    pcall(function() path = am:get_field("CurrentLevelPath") end)
+    if tostring(path or "") ~= HIDEOUT_SCENE then return end
+
+    local overtime = event_flag(OVERTIME_FLAG)
+    local arrived = event_flag(SPECIAL_FORCES_FLAG)
+    if overtime == nil or arrived == nil then return end
+    local hold = Activation.is_active() == true and overtime and not arrived
+    if dr.set_vanilla_hold(HIDEOUT_NP_DOOR_ID, hold) then
+        rejudge_doors()
+        log(hold and "s401: Overtime and no Special Forces yet -- the North Plaza door keeps its vanilla target"
+                 or "s401: the North Plaza door is back on its shuffled target")
+    end
+end
+
 local FIXUPS = {
     SCN_s136 = fixup_s136,
     SCN_s100 = fixup_s100_all,
@@ -809,6 +857,7 @@ local function install_frame_cb()
         check_ap_state_transition()
         show_hideout_exit_toast()
         watch_sr_door()
+        watch_hideout_np_door()
         if next(pending) == nil then return end
         for scene, fn in pairs(pending) do
             frames_waited[scene] = (frames_waited[scene] or 0) + 1

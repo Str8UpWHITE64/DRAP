@@ -171,6 +171,14 @@ local function override_actual_name(scene_code, vanilla_name)
     return actual_resolved, true
 end
 
+-- A door DoorRandomizer is holding on its vanilla target for now (the
+-- hideout exit at the start of Overtime) goes where its sign says.
+local function held_vanilla(scene_code, vanilla_name)
+    local DR = _G.AP and _G.AP.DoorRandomizer
+    if not (DR and DR.is_vanilla_held and scene_code and vanilla_name) then return false end
+    return DR.is_vanilla_held(scene_code, NAME_TO_SCENE_CODE[vanilla_name]) == true
+end
+
 ------------------------------------------------------------
 -- SignBoardUI hook (read-only)
 ------------------------------------------------------------
@@ -422,14 +430,16 @@ local function show_nearby_door()
     end
 
     local scene = get_current_scene_code()
-    local key = locked_key_for(scene, NAME_TO_SCENE_CODE[anchor.to])
+    local to_name = anchor.to
+    if held_vanilla(scene, anchor.vanilla) then to_name = anchor.vanilla end
+    local key = locked_key_for(scene, NAME_TO_SCENE_CODE[to_name])
     -- The Security Room's mall door stays open until Jessie whatever its key.
     local lock_mod = _G.AP and _G.AP.DoorSceneLock
     if key and lock_mod and lock_mod.is_prologue_exempt
         and lock_mod.is_prologue_exempt(scene, NAME_TO_SCENE_CODE[anchor.vanilla]) then
         key = nil
     end
-    local redirected = anchor.to ~= anchor.vanilla
+    local redirected = to_name ~= anchor.vanilla
 
     -- Anchors are sent for every seed now, so this path runs even with the
     -- randomizer off -- and naming the destination of an ordinary unlocked
@@ -447,14 +457,14 @@ local function show_nearby_door()
 
     local text
     if redirected then
-        text = build_overlay_text(anchor.vanilla, anchor.to)
+        text = build_overlay_text(anchor.vanilla, to_name)
     else
-        text = Notify.span(anchor.to, "location", true)
+        text = Notify.span(to_name, "location", true)
     end
 
     -- Say what it wants, not just where it goes.
     if key then
-        log_key_hint(scene, NAME_TO_SCENE_CODE[anchor.to], key)
+        log_key_hint(scene, NAME_TO_SCENE_CODE[to_name], key)
         -- Purple, not the green used for the destination in this same toast:
         -- two bold greens read as one phrase. Purple is the AP progression
         -- color, which is what a key is.
@@ -501,6 +511,9 @@ local function update_overlay()
     local override, override_handled = override_actual_name(scene, vanilla_name)
     if override_handled then
         actual_name = override   -- string => use it; nil => suppress overlay
+    end
+    if actual_name and held_vanilla(scene, vanilla_name) then
+        actual_name = nil
     end
 
     if not actual_name then
