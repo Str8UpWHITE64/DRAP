@@ -73,6 +73,8 @@ end
 -- What DRAP last put on each part (0=Body 1=Foot 2=Hat 3=Glasses), for the
 -- gun-raise log line below. nil until DRAP changes that part.
 local worn = {}
+-- When DRAP last changed a part, and how many changes so far this session.
+local dressed = { at = nil, n = 0 }
 
 local function fire_change(part, id)
     local changer = get_changer()
@@ -80,7 +82,12 @@ local function fire_change(part, id)
     local ok = pcall(function()
         changer:call("change", FRANK_CHAR, id, part)
     end)
-    if ok then worn[part] = id; worn.naked = nil end
+    if ok then
+        worn[part] = id; worn.naked = nil
+        -- a DLC body is a whole outfit: the other parts DRAP put on are gone
+        if part == 0 and id >= 43 then worn[1], worn[2], worn[3] = nil, nil, nil end
+        dressed.at, dressed.n = os.clock(), dressed.n + 1
+    end
     return ok
 end
 
@@ -112,7 +119,10 @@ function M.set_naked()
         changer:call("change2Naked(app.solid.CharacterDefine.CharacterType)",
             FRANK_CHAR)
     end)
-    if ok then worn = { naked = true } end
+    if ok then
+        worn = { naked = true }
+        dressed.at, dressed.n = os.clock(), dressed.n + 1
+    end
     return ok
 end
 
@@ -253,12 +263,20 @@ end
 
 -- Gun-raise log line. A player saw Frank's gun point up and to the left of the
 -- crosshair at some point with costume randomization on, and the costume could
--- not be told from the log. Each time the gun comes up (PlayerActionOrderer
--- FocusHold rising), log the costume DRAP last put on and how far the gun's aim
--- joint points from the crosshair target. A normal aim reads about 2 degrees.
--- Read only: two getters on the held gun, once per raise.
+-- not be told from the log. While the gun is up (PlayerActionOrderer FocusHold),
+-- the gun's aim joint is sampled every 6 frames against the crosshair target,
+-- and one line is logged when it comes down, so the log shows every raise,
+-- good or bad:
+--   to target: aim joint +Z against (target - aim joint). About 2 degrees on a
+--     normal aim; large on a near target, because the gun sits beside the
+--     camera.
+--   vs crosshair ray: the same axis against (target - camera), the line the
+--     crosshair draws, as left/up degrees. Read off a near target this is the
+--     one to trust.
+-- first is the reading 0.5 s into the raise, best the smallest over the raise.
+-- Read only: a few getters per sample, nothing while the gun is down.
 local AIM_OFF_DEG = 10
-local aim = { up = false, since = nil, logged = false, frame = 0 }
+local aim = { up = false, frame = 0 }
 
 local function worn_text()
     if worn.naked then return "naked" end
@@ -266,40 +284,102 @@ local function worn_text()
     return string.format("body=%s foot=%s hat=%s glasses=%s", v(0), v(1), v(2), v(3))
 end
 
-local function gun_off_deg(go)
+local function v3(a) return a and { x = a.x, y = a.y, z = a.z } end
+local function dot3(a, b) return a.x * b.x + a.y * b.y + a.z * b.z end
+local function unit(a)
+    local l = math.sqrt(dot3(a, a))
+    if l < 1e-4 then return nil, 0 end
+    return { x = a.x / l, y = a.y / l, z = a.z / l }, l
+end
+local function deg_between(a, b)
+    return math.deg(math.acos(math.max(-1, math.min(1, dot3(a, b)))))
+end
+-- left (+) and up (+) of direction d seen from reference direction r
+local function left_up(d, r)
+    local right = unit({ x = -r.z, y = 0, z = r.x })   -- r x world up
+    if not right then return 0, 0 end
+    local up2 = { x = right.y * r.z - right.z * r.y, y = right.z * r.x - right.x * r.z,
+                  z = right.x * r.y - right.y * r.x }
+    local f, rx, ux = dot3(d, r), dot3(d, right), dot3(d, up2)
+    return math.deg(math.atan(-rx, f)), math.deg(math.atan(ux, math.sqrt(f * f + rx * rx)))
+end
+
+local function camera_pos()
+    local cam = sdk.get_primary_camera()
+    local cgo = cam and cam:call("get_GameObject")
+    local tr = cgo and cgo:call("get_Transform")
+    return tr and v3(tr:call("get_Position"))
+end
+
+-- One reading of the held gun, or nil when no gun is out.
+local function aim_sample(go)
     local eq = go:call("getComponent(System.Type)", sdk.typeof("app.solid.survivor.Equipment"))
     local gun = eq and eq:call("get_CurrentEquipedGun")
     if not gun then return nil end
     local m = gun:call("get_AimJointWorldMatrix")
-    local tgt = gun:call("getFireTargetPositionCamera", 1.0)
+    local tgt = v3(gun:call("getFireTargetPositionCamera", 1.0))
     if not m or not tgt then return nil end
-    local z, p = m[2], m[3]
-    local dx, dy, dz = tgt.x - p.x, tgt.y - p.y, tgt.z - p.z
-    local dl = math.sqrt(dx * dx + dy * dy + dz * dz)
-    local zl = math.sqrt(z.x * z.x + z.y * z.y + z.z * z.z)
-    if dl < 1e-4 or zl < 1e-4 then return nil end
-    local c = (z.x * dx + z.y * dy + z.z * dz) / (dl * zl)
-    return math.deg(math.acos(math.max(-1, math.min(1, c))))
+    local z, p = unit(v3(m[2])), v3(m[3])
+    if not z then return nil end
+    local to_t = unit({ x = tgt.x - p.x, y = tgt.y - p.y, z = tgt.z - p.z })
+    if not to_t then return nil end
+    local s = { deg = deg_between(z, to_t), item = eq:call("get_CurrentEquipedItemNo") }
+    local cp = camera_pos()
+    if cp then
+        local ray, dist = unit({ x = tgt.x - cp.x, y = tgt.y - cp.y, z = tgt.z - cp.z })
+        if ray then
+            s.dist = dist
+            s.ray_deg = deg_between(z, ray)
+            s.left, s.up = left_up(z, ray)
+        end
+    end
+    return s
+end
+
+local function aim_line()
+    local f, b, l = aim.first, aim.best, aim.last
+    local dressed_txt = dressed.at
+        and string.format("dressed %.0f s ago (change %d)", os.clock() - dressed.at, dressed.n)
+        or "not dressed yet"
+    local line = string.format(
+        "gun raised %.1f s, item %s: %s, %s; aim to target %.1f deg at 0.5 s, best %.1f, last %.1f",
+        os.clock() - aim.since, tostring(f.item), worn_text(), dressed_txt, f.deg, b.deg, l.deg)
+    if f.ray_deg then
+        line = line .. string.format(
+            "; vs crosshair ray %.1f deg (%.1f left, %.1f up), target %.1f m",
+            f.ray_deg, f.left, f.up, f.dist)
+    end
+    return line, b.deg
 end
 
 local function watch_aim()
     aim.frame = aim.frame + 1
     if aim.frame % 6 ~= 0 then return end
-    if next(worn) == nil then return end   -- DRAP never dressed Frank this session
+    -- only for players with a costume option on (or a costume trap received)
+    if not (config.chaos_mode or config.starting_costume or next(worn)) then return end
     local pm = sdk.get_managed_singleton(PM_TYPE)
     local go = pm and pm:call("get_CurrentPlayer")
     local ord = go and go:call("getComponent(System.Type)",
         sdk.typeof("app.solid.survivor.player.PlayerActionOrderer"))
     local up = ord and ord:call("get_FocusHold") == true
-    if not up then aim.up = false; return end
-    if not aim.up then aim.up, aim.since, aim.logged = true, os.clock(), false end
-    -- let the raise motion finish before reading
-    if aim.logged or os.clock() - aim.since < 0.5 then return end
-    aim.logged = true
-    local deg = gun_off_deg(go)
-    if deg == nil then return end
-    local line = string.format("gun raised: %s, aim %.1f deg off the crosshair", worn_text(), deg)
-    if deg > AIM_OFF_DEG then log.warn(line .. " -- OFF") else log.debug(line) end
+    if not up then
+        if aim.up and aim.first then
+            local line, best = aim_line()
+            if best > AIM_OFF_DEG then log.warn(line .. " -- OFF") else log.info(line) end
+        end
+        aim.up = false
+        return
+    end
+    if not aim.up then
+        aim.up, aim.since, aim.first, aim.best, aim.last = true, os.clock(), nil, nil, nil
+    end
+    -- let the raise motion finish before the first reading
+    if os.clock() - aim.since < 0.5 then return end
+    local s = aim_sample(go)
+    if not s then return end
+    aim.first = aim.first or s
+    if not aim.best or s.deg < aim.best.deg then aim.best = s end
+    aim.last = s
 end
 
 -- Per-frame waiter that drives starting-costume application once the player
