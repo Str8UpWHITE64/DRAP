@@ -103,12 +103,36 @@ local function record_is_dead(info)
     return hp ~= nil and hp <= 0
 end
 
-local function is_npc_near_player(npc_pos, player_pos)
+local function is_npc_near_player(npc_pos, player_pos, reach)
     if not npc_pos or not player_pos then return true end
+    local r = reach or NPC_PROXIMITY_THRESHOLD
     local dx = math.abs((npc_pos.x or 0) - (player_pos.x or 0))
     local dy = math.abs((npc_pos.y or 0) - (player_pos.y or 0))
     local dz = math.abs((npc_pos.z or 0) - (player_pos.z or 0))
-    return dx <= NPC_PROXIMITY_THRESHOLD and dy <= NPC_PROXIMITY_THRESHOLD and dz <= NPC_PROXIMITY_THRESHOLD
+    return dx <= r and dy <= r and dz <= r
+end
+
+-- How far a follower may be from a vehicle driven through a door and still be
+-- taken along: the reach the game uses to seat followers when the player gets in.
+local VEHICLE_FOLLOW_REACH = 25.0
+
+-- The followers seated in the player's vehicle, by survivor type, from the
+-- game's own record of the ride (LastVehicleInfo.NpcInfos). n = how many.
+local function seated_npc_types()
+    local out = { n = 0 }
+    local gm = sdk.get_managed_singleton("app.solid.gamemastering.GameManager")
+    local li = gm and Shared.safe(function() return gm:get_field("mLastVehicleInfo") end)
+    local list = li and Shared.safe(function() return li:get_field("NpcInfos") end)
+    if not list then return out end
+    for i = 0, Shared.get_collection_count(list) - 1 do
+        local e = Shared.get_collection_item(list, i)
+        local t = e and Shared.to_int(Shared.safe(function() return e:get_field("NpcType") end))
+        if t and not out[t] then
+            out[t] = true
+            out.n = out.n + 1
+        end
+    end
+    return out
 end
 
 ------------------------------------------------------------
@@ -159,7 +183,7 @@ _G.drap_carryover_pos = function(x, y, z)
           or "none (player's arrival point)"))
 end
 
-local function rewrite_npc_list(npc_list, dest, player_area, player_pos)
+local function rewrite_npc_list(npc_list, dest, player_area, player_pos, skip, reach, collect, collect_only)
     if not npc_list or not dest or not dest.area_no then return 0 end
 
     local count = Shared.get_collection_count(npc_list)
@@ -178,13 +202,23 @@ local function rewrite_npc_list(npc_list, dest, player_area, player_pos)
             pcall(function() npc_area = Shared.to_int(item:get_field("mAreaNo")) end)
             pcall(function() npc_pos = extract_vec3(item:get_field("mPos")) end)
 
+            local stype = nil
+            if skip then
+                pcall(function() stype = Shared.to_int(item:get_field("<Name>k__BackingField")) end)
+            end
             local include = live_state == 2
                 and not record_is_dead(item)
+                and not (skip and stype and skip[stype])
                 and (not player_area or not npc_area or npc_area == player_area)
-                and (not player_pos or not npc_pos or is_npc_near_player(npc_pos, player_pos))
+                and (not player_pos or not npc_pos or is_npc_near_player(npc_pos, player_pos, reach))
 
-            if include and rewrite_single_npc(item, dest, i) then
+            if include and (collect_only or rewrite_single_npc(item, dest, i)) then
                 rewritten = rewritten + 1
+                if collect then
+                    local t = nil
+                    pcall(function() t = Shared.to_int(item:get_field("<Name>k__BackingField")) end)
+                    if t then collect[#collect + 1] = t end
+                end
             end
         end
     end
@@ -216,6 +250,111 @@ local function discover_methods()
 
     return check_carry_over_method ~= nil
 end
+
+
+-- Followers on foot beside a vehicle driven through a door: the game carries
+-- their body across with the coordinates it had in the old area, so it
+-- arrives in the air or in a wall. Their record is left alone (rewriting it
+-- makes the game spawn a second body from it); the one body is moved next to
+-- the player once the new area has loaded.
+local strand_fix = nil
+local STRAND_FIX_SECONDS = 25.0
+
+local function strand_fix_tick()
+    local fix = strand_fix
+    if not fix then return end
+    local now = os.clock()
+    if now > fix.expires or #fix.types == 0 then strand_fix = nil return end
+    if now < fix.next_at then return end
+    fix.next_at = now + 0.5
+    local mgr = npc_mgr:get()
+    local pp = get_player_position()
+    if not (mgr and pp) then return end
+    -- The new area takes a few seconds to load. Until then a body found
+    -- is the one in the old area, and moving it there carries the wrong spot
+    -- across. Wait for the minimum, then for the player to stand at the
+    -- arrival point (or a little longer, if that point is not known).
+    if not fix.arrived then
+        if now < fix.start_at then return end
+        local at = fix.arrive_at
+        if (at and math.abs(pp.x - at.x) < 15.0 and math.abs(pp.z - at.z) < 15.0)
+            or now >= fix.start_at + 6.0 then
+            fix.arrived = true
+        else
+            return
+        end
+    end
+    for i, stype in ipairs(fix.types) do
+        local ctl = Shared.safe(function() return mgr:call("searchNpc", stype) end)
+        local go = ctl and Shared.safe(function() return ctl:call("get_GameObject") end)
+        local tr = go and Shared.safe(function() return go:call("get_Transform") end)
+        local raw = tr and Shared.safe(function() return tr:call("get_Position") end)
+        local p = raw and extract_vec3(raw)
+        if p then
+            local dx, dz = p.x - pp.x, p.z - pp.z
+            if math.sqrt(dx * dx + dz * dz) > 6.0 or math.abs(p.y - pp.y) > 1.5 then
+                local a = (i - 1) * 2.1
+                local v = Vector3f.new(pp.x + 2.5 * math.cos(a), pp.y, pp.z + 2.5 * math.sin(a))
+                -- Whatever the body answers to: the handler's warp first,
+                -- then the transform, then the handler's no-warp move; each
+                -- attempt is read back by the next pass.
+                fix.tries[stype] = (fix.tries[stype] or 0) + 1
+                local n = fix.tries[stype]
+                local ch = Shared.safe(function()
+                    return go:call("getComponent(System.Type)", sdk.typeof("app.solid.CharacterHandler")) end)
+                local how = "none"
+                if n % 3 == 1 and ch then
+                    if pcall(function() ch:call("warp(via.vec3, via.Quaternion)", v, Quaternion.new(1.0, 0.0, 0.0, 0.0)) end) then how = "warp" end
+                elseif n % 3 == 2 then
+                    if pcall(function() tr:call("set_Position", v) end) then how = "set_Position" end
+                elseif ch then
+                    if pcall(function() ch:call("set_PositionWithoutWarp(via.vec3)", v) end) then how = "no_warp" end
+                end
+                if n <= 9 then
+                    M.log(string.format("stranded follower %d at (%.1f, %.1f, %.1f), try %d by %s", stype, p.x, p.y, p.z, n, how))
+                end
+            end
+        end
+    end
+end
+
+re.on_frame(function() pcall(strand_fix_tick) end)
+
+-- A joined survivor whose record was not yet in the new area when the area
+-- was built gets an off-screen controller (NpcOutsideList) as well as the
+-- body the carry-over brings. The controller runs the survivor's health down
+-- on the clock, counts as a second copy and puts them under "Far away" on
+-- the HUD while they stand beside the player. Once a body exists for the
+-- survivor, the controller is dropped with the list's own RemoveAt, from the
+-- frame thread.
+local outside_next_at = 0
+local outside_logged = 0
+
+local function outside_reconcile_tick()
+    local now = os.clock()
+    if now < outside_next_at then return end
+    outside_next_at = now + 1.0
+    if not Shared.is_in_game() then return end
+    local mgr = npc_mgr:get()
+    local list = mgr and Shared.safe(function() return mgr:get_field("NpcOutsideList") end)
+    if not list then return end
+    local count = Shared.get_collection_count(list)
+    if not count or count == 0 then return end
+    for i = count - 1, 0, -1 do
+        local oc = Shared.get_collection_item(list, i)
+        local stype = oc and Shared.to_int(Shared.safe(function() return oc:get_field("<mName>k__BackingField") end))
+        local ctl = stype and Shared.safe(function() return mgr:call("searchNpc", stype) end)
+        if ctl then
+            local ok = pcall(function() list:call("RemoveAt", i) end)
+            if ok and outside_logged < 40 then
+                outside_logged = outside_logged + 1
+                M.log(string.format("Dropped the off-screen controller of survivor %d (a body stands in the area)", stype))
+            end
+        end
+    end
+end
+
+re.on_frame(function() pcall(outside_reconcile_tick) end)
 
 ------------------------------------------------------------
 -- Hook Installation
@@ -278,7 +417,7 @@ local function install_hooks()
                     tr = AP.DoorRandomizer.get_last_transition()
                 end
 
-                if tr and tr.randomized and tr.randomized.was_redirected
+                if tr and tr.randomized and (tr.randomized.was_redirected or tr.riding)
                     and tr.at
                     and (os.clock() - tr.at) <= STALE_TRANSITION_SECONDS then
                     -- checkCarryOverNpc returns System.Void, so retval holds
@@ -302,9 +441,42 @@ local function install_hooks()
                         local player_area = tr.vanilla and tr.vanilla.area_no_old or nil
                         local player_pos = get_player_position()
 
-                        local rewritten = rewrite_npc_list(npc_list, dest, player_area, player_pos)
-                        if rewritten > 0 then
-                            M.log(string.format("Rewrote %d NPCs to area %d", rewritten, dest.area_no))
+                        -- Driving through a door, the game carries the
+                        -- followers seated in the vehicle and seats them
+                        -- again on the other side, but a follower on foot
+                        -- keeps the spot they stood at in the old area and
+                        -- arrives there in the new one: in the air or in a
+                        -- wall, stuck. On a door that is not redirected
+                        -- their records are left alone and the body is
+                        -- moved by strand_fix_tick; the seated ones are left
+                        -- to the game.
+                        local skip, reach, only = nil, nil, false
+                        if tr.riding then
+                            reach = VEHICLE_FOLLOW_REACH
+                            if not tr.randomized.was_redirected then
+                                skip = seated_npc_types()
+                                only = true
+                            end
+                        end
+                        local moved = tr.riding and {} or nil
+                        -- The player has already been moved to the new area when this
+                        -- runs on some crossings, so the distance to them is not
+                        -- meaningful; the area and the joined state decide.
+                        if tr.riding then player_pos = nil end
+                        local rewritten = rewrite_npc_list(npc_list, dest, player_area, player_pos, skip, reach, moved, only)
+                        if moved and #moved > 0 then
+                            local t0 = os.clock()
+                            strand_fix = { types = moved, tries = {}, start_at = t0 + 3.0, arrive_at = dest.pos,
+                                expires = t0 + STRAND_FIX_SECONDS + 9.0, next_at = 0 }
+                        end
+                        if rewritten > 0 or tr.riding then
+                            if only then
+                                M.log(string.format("Vehicle crossing to area %d: %d follower(s) on foot kept for the body move, %d seated left to the game",
+                                    dest.area_no, rewritten, skip and skip.n or 0))
+                            else
+                                M.log(string.format("Rewrote %d NPCs to area %d%s", rewritten, dest.area_no,
+                                    tr.riding and " (vehicle, redirected)" or ""))
+                            end
                         end
                     end
                 end

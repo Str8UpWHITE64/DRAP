@@ -1337,6 +1337,10 @@ local function install_hook()
                         -- NEXT jump, but the transition it describes is over
                         -- within seconds.
                         at = os.clock(),
+                        -- the player is driving through: followers who are
+                        -- not seated in the vehicle are not placed by the
+                        -- game (NpcCarryover places them)
+                        riding = (ridden_type() or 0) ~= 0,
                         vanilla = {
                             area_no = vanilla_area_no,
                             area_no_old = vanilla_area_no_old,
