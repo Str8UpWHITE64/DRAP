@@ -7,7 +7,7 @@ from Options import OptionError, item_and_loc_options
 
 from worlds.AutoWorld import World, WebWorld
 
-from .Items import DRItem, DRItemCategory, item_dictionary, key_item_names, item_descriptions, BuildItemPool, trap_weights, specialty_items, overpowered_items, progression_skills, microwave_food_items, challenge_tool_items, kill_filler_items, item_sanity_item_names, item_sanity_required_items, item_sanity_overpowered, KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive
+from .Items import DRItem, DRItemCategory, item_dictionary, key_item_names, item_descriptions, BuildItemPool, trap_weights, specialty_items, overpowered_items, progression_skills, microwave_food_items, challenge_tool_items, kill_filler_items, item_sanity_item_names, item_sanity_items_needed, item_sanity_overpowered, KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive
 from .Locations import kill_sanity_location_groups
 from .Locations import (DRLocation, DRLocationCategory, location_tables,
                         location_dictionary, ZOMBIE_KILL_TIERS,
@@ -994,7 +994,7 @@ class DRWorld(World):
               and self.options.restricted_item_mode):
             # Its "Pick up" check waits for it.
             item_classification = ItemClassification.progression
-        elif name in item_sanity_required_items and self.item_sanity:
+        elif name in item_sanity_items_needed(self.options) and self.item_sanity:
             # A "Pick up" check asks for it.
             item_classification = ItemClassification.progression
         elif name == "Queen" and self.options.scoop_sanity:

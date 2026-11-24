@@ -25,7 +25,7 @@ from .shared_data import (
     SCOOP_COMPLETION_MAP, SCOOP_EVENTS, SCOOP_REGION_REQUIREMENTS,
     SCOOP_SPLIT_KEY_DOORS as SPLIT_KEY_SCOOP_DOORS,
 )
-from .Items import KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive
+from .Items import KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive, item_sanity_items_needed
 
 
 # Level requirements for each main scoop position (0-indexed) in the shuffled order.
@@ -1014,6 +1014,7 @@ def set_rules(world) -> None:
         _after_sean = (Has("A Strange Group") if world.options.scoop_sanity else
                        And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"),
                            CanReachLocation("Kill Sean")))
+        _items_needed = item_sanity_items_needed(world.options)
         for _name, _regions in ITEM_SANITY_REGIONS.items():
             if _name in world._item_sanity_dropped_names:
                 continue
@@ -1022,7 +1023,8 @@ def set_rules(world) -> None:
             # Beside an area: the location a dish, part or drop comes from, and
             # the AP items that stand in for a source the world does not offer.
             _needs = ([CanReachLocation(_l) for _l in ITEM_SANITY_REQUIRES_LOCATIONS.get(_name, ())]
-                      + [Has(_i) for _i in ITEM_SANITY_REQUIRES_ITEMS.get(_name, ())])
+                      + [Has(_i) for _i in ITEM_SANITY_REQUIRES_ITEMS.get(_name, ())
+                         if _i in _items_needed])
             if _needs:
                 _rule = And(_rule, *_needs) if _regions else And(*_needs)
             if world.options.restricted_item_mode and _name == ITEM_SANITY_SAW_BLADE:
@@ -1046,7 +1048,8 @@ def set_rules(world) -> None:
                           for _p in _parents]
                 _loose += [CanReachLocation(_l) for _l in ITEM_SANITY_REQUIRES_LOCATIONS[_name]
                            if _l not in ITEM_SANITY_MANNEQUINS]
-                _loose += [Has(_i) for _i in ITEM_SANITY_REQUIRES_ITEMS.get(_name, ())]
+                _loose += [Has(_i) for _i in ITEM_SANITY_REQUIRES_ITEMS.get(_name, ())
+                           if _i in _items_needed]
                 _rule = or_glitched(_rule, And(*_loose))
             # Glitched: the Ceremonial Sword blended in Paradise Plaza from a
             # Katana and a Bass Guitar, with no wait for Sean.

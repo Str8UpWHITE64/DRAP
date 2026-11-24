@@ -579,9 +579,22 @@ item_sanity_item_names = frozenset(
     if _e["location_name"].startswith(_PICK_UP))
 # AP items an ItemSanity check asks the player to hold (Laser Sword, Real Mega
 # Buster, Queen). They have to be in the pool and visible to state.has in every
-# mode, not only Restricted.
+# mode, not only Restricted -- except the Queen, see item_sanity_items_needed.
 item_sanity_required_items = frozenset(
     _n for _e in ITEM_SANITY for _n in _e.get("requires_items", ()))
+
+
+def item_sanity_items_needed(options) -> frozenset:
+    """The requires_items an ItemSanity check asks for in this seed.
+
+    A Queen is only out of reach until her item while something holds her
+    back: ScoopSanity holds queen spawning, Restricted the pickup. With both
+    off queens spawn and can be picked up as in the base game, so "Pick up
+    Queen" does not need the item and it stays out of the pool.
+    """
+    if options.scoop_sanity.value or options.restricted_item_mode.value:
+        return item_sanity_required_items
+    return item_sanity_required_items - {"Queen"}
 
 # DRItemCategory.WEAPON means "anything Frank can hold", not "weapon" -- the
 # frying pan, Kent's masks and Paul's fire extinguisher all sit in it. Spitter
@@ -825,7 +838,7 @@ def BuildItemPool(random, count, options, excluded_scoop_names=(),
     if (bool(getattr(getattr(options, "item_sanity", None), "value", 0))
             and not _item_sanity_restricted):
         _have = {it.name for it in item_pool}
-        for item_name in sorted(item_sanity_required_items):
+        for item_name in sorted(item_sanity_items_needed(options)):
             if item_name in _have or item_name not in item_dictionary:
                 continue
             if _drop_overpowered and item_name in item_sanity_overpowered:
