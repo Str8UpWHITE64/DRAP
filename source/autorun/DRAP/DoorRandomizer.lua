@@ -595,36 +595,44 @@ end
 
 -- The door button is also the button that gets Frank out of the vehicle, so
 -- a press at the prompt would take the door and put him on the road. While the
--- prompt is up, and for a second after it was taken, the player's get-off is
+-- prompt is up, and for a second after it was taken, the button's get-off is
 -- refused. The hook only reads plain Lua state.
+--
+-- Only the start of a get-off is refused (startForceOut, which the button
+-- runs). VehicleController.requestGetOffCar must never be skipped: it is the
+-- last step of a get-off already under way, the one that clears the seat and
+-- takes Frank's transform off the car. PlayerCondition.vehicleOff finishes his
+-- side whether or not that call ran, so a skipped call leaves him on foot but
+-- still a child of the car, and the next area change destroys the car with him
+-- attached: the game then goes down in the camera, reading the dead player.
+-- That happened when the button was pressed while rolling up to the door,
+-- just before the prompt came up.
 local getoff_hooked = false
 local function install_getoff_block()
     if getoff_hooked then return end
     getoff_hooked = true
-    -- The button runs VehicleDriverPlayer.startForceOut, which starts the
-    -- get-off and later calls requestGetOffCar; blocking only the latter let
-    -- the started get-off finish after the new area had loaded.
-    for _, h in ipairs({
-        { "app.solid.Vehicle.VehicleDriverPlayer", "startForceOut(app.solid.survivor.player.PlayerCondition, System.Boolean)" },
-        { "app.solid.Vehicle.VehicleController", "requestGetOffCar(via.GameObject, System.Boolean)" },
-        { "app.solid.Vehicle.VehicleController", "requestGetOffCar(app.solid.Vehicle.VehicleController.VehicleSeat, via.GameObject, System.Boolean, System.Boolean)" },
-    }) do
-        local td = sdk.find_type_definition(h[1])
-        local fn = td and td:get_method(h[2])
-        if fn then
-            pcall(function()
-                sdk.hook(fn,
-                    function(args)
-                        if vehicle_door.block or os.clock() < vehicle_door.block_until then
-                            vehicle_door.refused = vehicle_door.refused + 1
-                            door_load_counts.refused = door_load_counts.refused + 1
-                            return sdk.PreHookResult.SKIP_ORIGINAL
-                        end
-                    end,
-                    function(retval) return retval end)
-            end)
-        end
-    end
+    local td = sdk.find_type_definition("app.solid.Vehicle.VehicleDriverPlayer")
+    local fn = td and td:get_method("startForceOut(app.solid.survivor.player.PlayerCondition, System.Boolean)")
+    if not fn then return end
+    pcall(function()
+        sdk.hook(fn,
+            function(args)
+                if vehicle_door.block or os.clock() < vehicle_door.block_until then
+                    vehicle_door.refused = vehicle_door.refused + 1
+                    door_load_counts.refused = door_load_counts.refused + 1
+                    return sdk.PreHookResult.SKIP_ORIGINAL
+                end
+            end,
+            function(retval) return retval end)
+    end)
+end
+
+-- Is the driver already getting out? startForceOut only sets a state on the
+-- driver; the car then brakes and Frank climbs out a second or two later.
+local function getoff_under_way(vc)
+    local drv = Shared.safe(function() return vc:get_field("<Driver>k__BackingField") end)
+    local st = drv and Shared.safe(function() return drv:get_field("<IsCurrentForceOut>k__BackingField") end)
+    return (tonumber(st) or 0) ~= 0
 end
 
 -- The game checks a ridden vehicle's contact with a door in checkAreaHit, and
@@ -769,6 +777,9 @@ local function vehicle_door_check()
 
     local pm = sdk.get_managed_singleton("app.solid.PlayerManager")
     local vc = pm and Shared.safe(function() return pm:call("get_VehicleControl") end)
+    -- a car Frank is already leaving is not offered the door: the button
+    -- could otherwise take it through with him half out
+    if vc and getoff_under_way(vc) then hide_vehicle_prompt(); return end
     local tr = vc and Shared.safe(function() return vc:call("get_GameObject"):call("get_Transform") end)
     local pos = tr and Shared.safe(function() return tr:call("get_Position") end)
     local rot = tr and Shared.safe(function() return tr:call("get_Rotation") end)
