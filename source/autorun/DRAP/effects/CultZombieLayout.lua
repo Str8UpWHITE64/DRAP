@@ -55,6 +55,15 @@
 --                    has. Under ScoopSanity the row is hidden unless
 --                    Rescue the Professor is active, and the plaza falls
 --                    through to its day/night ladder.
+--   Meat Processing Area (1537): its zombie row for flows 370..399
+--                    selects set 10000, no zombies, for Larry's fight. The
+--                    Butcher's own scenes write flows 380 and 390, and the
+--                    flow stays at 390 until a later main scoop's scene
+--                    moves it to 400, so after Larry the area stayed empty
+--                    until then. The row stands while The Butcher runs and
+--                    is hidden once it is done; the area then selects set
+--                    0, its full layout (about 90 zombies). Before The
+--                    Butcher the flow is under 370.
 
 local Shared = require("DRAP/Shared")
 local State = require("DRAP/scoops/ScoopState")
@@ -75,6 +84,9 @@ local SEONS       = 1280     -- s500
 local MEDICINE_SCOOP = "Medicine Run"
 local EP_STORY    = "ep_story" -- Entrance Plaza's second entry in AREAS
 local PROFESSOR_SCOOP = "Rescue the Professor"
+local MEAT_STORY  = "meat_story" -- Meat Processing Area (s601) story row
+local BUTCHER_SCOOP = "The Butcher"
+local BUTCHER_DONE = 304     -- set by the game when Larry dies
 
 -- area -> how its cult-time zombie row is patched.
 --   to_set: point the row at that set. Theater: set 0, the base layout
@@ -104,6 +116,7 @@ local AREAS = {
     [256]  = { name = "Entrance Plaza",    hide = true, flags = { SF_FLAG } },
     [SEONS] = { name = "Seon's Food and Stuff", to_set = 0, flows = { [180] = 10, [190] = 20 } },
     [EP_STORY] = { name = "Entrance Plaza (story row)", area = 256, hide = true, flows = { [160] = 30 } },
+    [MEAT_STORY] = { name = "Meat Processing Area (story row)", area = 1537, hide = true, flows = { [370] = 10000 } },
 }
 
 local function area_of(key) return AREAS[key].area or key end
@@ -281,6 +294,20 @@ local function want_entrance_plaza()
     return ok and sanity == true and not scoop_active(PROFESSOR_SCOOP)
 end
 
+--- Meat Processing Area: zombies once The Butcher is done. Under
+--- ScoopSanity that is the scoop completed (304 alone can be on with the
+--- scoop still to play); without it, Larry dead is enough.
+local function want_meat_processing()
+    local su = unlocker()
+    if not su then return false end
+    local ok1, done = pcall(su.is_scoop_completed, BUTCHER_SCOOP)
+    if ok1 and done == true then return true end
+    local ok2, sanity = pcall(su.is_scoop_sanity_enabled)
+    if ok2 and sanity == true then return false end
+    local efm = sdk.get_managed_singleton("app.solid.gamemastering.EventFlagsManager")
+    return efm ~= nil and safe(function() return efm:call("evFlagCheck", BUTCHER_DONE) end) == true
+end
+
 --- Seon's: base layout after Rescue the Professor, except while Medicine
 --- Run is active. Without ScoopSanity the story moves the flow on as in
 --- the base game, so the rows stay as they are.
@@ -321,6 +348,7 @@ function M.on_frame()
     if AREAS[256] then apply(256, true) end
     apply(SEONS, want_seons())
     apply(EP_STORY, want_entrance_plaza())
+    apply(MEAT_STORY, want_meat_processing())
     apply_cult(want_cult_hidden())
 end
 
