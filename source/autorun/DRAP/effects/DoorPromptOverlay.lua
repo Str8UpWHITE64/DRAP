@@ -431,8 +431,11 @@ local function show_nearby_door()
 
     local scene = get_current_scene_code()
     local to_name = anchor.to
-    if held_vanilla(scene, anchor.vanilla) then to_name = anchor.vanilla end
-    local key = locked_key_for(scene, NAME_TO_SCENE_CODE[to_name])
+    local held = held_vanilla(scene, anchor.vanilla)
+    if held then to_name = anchor.vanilla end
+    -- A held door is never locked (DoorSceneLock.should_disable_door), so it
+    -- waits on no key.
+    local key = (not held) and locked_key_for(scene, NAME_TO_SCENE_CODE[to_name]) or nil
     -- The Security Room's mall door stays open until Jessie whatever its key.
     local lock_mod = _G.AP and _G.AP.DoorSceneLock
     if key and lock_mod and lock_mod.is_prologue_exempt

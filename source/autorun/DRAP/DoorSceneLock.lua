@@ -190,6 +190,15 @@ function M.should_disable_door(level_path, origin_code, jump_name, hit_data, pre
     if pre_jessie and is_prologue_doorway(origin_code, jump_name) then
         return false
     end
+    -- A shuffled door held on its vanilla target (the hideout's North Plaza
+    -- door at the start of Overtime) stays open. Logic only promised the key
+    -- for its shuffled target, and judged by the vanilla one it can lock the
+    -- only way out of the room.
+    local DR = AP and AP.DoorRandomizer
+    if DR and DR.hold_diverts and DR.resolve_destination then
+        local _, door_id = DR.resolve_destination(level_path, jump_name, hit_data)
+        if door_id and DR.hold_diverts(door_id) then return false end
+    end
     return door_is_locked(origin_code,
                           effective_destination(level_path, jump_name, hit_data))
 end
@@ -533,7 +542,9 @@ function M.can_reach_area(area_code, start_code)
     return M.reachable_areas(start_code)[tostring(area_code)] == true
 end
 
---- Every door as a real edge: { from, to } with the shuffle applied.
+--- Every door as a real edge: { from, to, held } with the shuffle applied.
+--- A held door leads to its vanilla target and is never locked (see
+--- should_disable_door).
 local function real_door_edges()
     local DV = AP and AP.DoorVisualizer
     local DR = AP and AP.DoorRandomizer
@@ -542,8 +553,10 @@ local function real_door_edges()
     local edges = {}
     for door_id, d in pairs(doors) do
         local r = redirects[door_id]
+        local held = r ~= nil and DR.hold_diverts ~= nil and DR.hold_diverts(door_id) == true
+        if held then r = nil end
         local to = r and r.target_area and tostring(r.target_area) or d.to_area
-        edges[#edges + 1] = { from = d.from_area, to = SCENE_ALIASES[to] or to }
+        edges[#edges + 1] = { from = d.from_area, to = SCENE_ALIASES[to] or to, held = held }
     end
     return edges
 end
@@ -554,7 +567,7 @@ function M.route_is_unreliable()
     local DR = AP and AP.DoorRandomizer
     if DR and DR.is_enabled and DR.is_enabled() then return true end
     for _, e in ipairs(real_door_edges()) do
-        if door_is_locked(e.from, e.to) then return true end
+        if not e.held and door_is_locked(e.from, e.to) then return true end
     end
     return false
 end
@@ -564,11 +577,12 @@ end
 --- when no open way leads there, or nil when `goal` is no door's destination.
 function M.next_door(scene, goal, px, pz)
     goal = SCENE_ALIASES[goal] or goal
+    local DR = AP and AP.DoorRandomizer
     local into = {}          -- destination -> areas with an open door to it
     local known = false
     for _, e in ipairs(real_door_edges()) do
         if e.to == goal then known = true end
-        if not door_is_locked(e.from, e.to) then
+        if e.held or not door_is_locked(e.from, e.to) then
             into[e.to] = into[e.to] or {}
             table.insert(into[e.to], e.from)
         end
@@ -588,7 +602,8 @@ function M.next_door(scene, goal, px, pz)
     for _, t in ipairs(M.door_triggers(scene)) do
         local to = SCENE_ALIASES[t.real] or t.real
         local h = hops[to]
-        if h and to ~= scene and not door_is_locked(scene, to) then
+        local held = t.door_id and DR and DR.hold_diverts and DR.hold_diverts(t.door_id)
+        if h and to ~= scene and (held or not door_is_locked(scene, to)) then
             local d2 = (px and pz) and ((px - t.x) ^ 2 + (pz - t.z) ^ 2) or 0
             if h < best_hops or (h == best_hops and d2 < best_d2) then
                 best, best_hops, best_d2 = t, h, d2
