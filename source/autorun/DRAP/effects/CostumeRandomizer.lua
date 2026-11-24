@@ -24,7 +24,20 @@ local POOL = {
     -- ("The costume Frank was wearing has been deleted").
     hat_set         = { 0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 14, 15, 16, 17, 19 },
     glasses_set     = { 0, 1, 2, 3, 4, 5, 6, 7, 10 },  -- non-contiguous (0 = "no glasses")
+    -- DLC bodies 47, 50, 55 and 60 carry their own cutscene joint map. After
+    -- one real cutscene with any of them on, the gun aim stays about 20 degrees
+    -- off until the game is restarted, so the randomizer never picks them.
+    body_excluded   = { [47] = true, [50] = true, [55] = true, [60] = true },
 }
+
+local function pick_body(dlc)
+    local hi = dlc and POOL.body_dlc_hi or POOL.body_regular_hi
+    local ids = {}
+    for i = 0, hi do
+        if not POOL.body_excluded[i] then ids[#ids + 1] = i end
+    end
+    return ids[math.random(1, #ids)]
+end
 
 local config = {
     chaos_mode       = false,
@@ -143,8 +156,7 @@ function M.do_random_swap()
     end
 
     -- 1. Body pick.
-    local body_hi = config.dlc_enabled and POOL.body_dlc_hi or POOL.body_regular_hi
-    local body = math.random(0, body_hi)
+    local body = pick_body(config.dlc_enabled)
     fire_change(0, body)
 
     if body >= 43 then
@@ -491,9 +503,26 @@ end
 
 -- drap_costume_cycle_bodies([interval])
 -- Cycles body ids (0..42 always; 0..62 if DLC enabled). 1-second default.
+-- Every id, the excluded ones too: this is the tool for finding bad ones.
 _G.drap_costume_cycle_bodies = function(interval)
     local hi = config.dlc_enabled and POOL.body_dlc_hi or POOL.body_regular_hi
     start_cycle(0, "body", range(0, hi), interval)
+end
+
+-- drap_costume_roll_check([count]): rolls the body pick without applying
+-- anything and logs how many picks landed on an excluded body.
+_G.drap_costume_roll_check = function(count)
+    count = tonumber(count) or 2000
+    local bad, seen = 0, {}
+    for _ = 1, count do
+        local b = pick_body(config.dlc_enabled)
+        if POOL.body_excluded[b] then bad = bad + 1 end
+        seen[b] = true
+    end
+    local distinct = 0
+    for _ in pairs(seen) do distinct = distinct + 1 end
+    log(string.format("roll check: %d rolls, %d excluded, %d distinct bodies",
+        count, bad, distinct))
 end
 
 -- drap_costume_cycle_feet([interval])
