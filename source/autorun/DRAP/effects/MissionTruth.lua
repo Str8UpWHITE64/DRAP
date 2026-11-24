@@ -232,19 +232,11 @@ local function goal_target()
     return nil
 end
 
--- The Facts: a route, not a spot. Its way to Jessie is Paradise Plaza ->
--- Warehouse -> Rooftop -> Security Room, so the box names the next leg and
--- the directions point at the area the leg ends in.
-local FACTS = "The Facts"
-local FACTS_LEGS = {
-    s200 = { to = "s230", info = "Go to the Warehouse." },
-    s230 = { to = "s231", info = "Go up to the Rooftop." },
-    s231 = { to = "s136", info = "Go through the vent to the Security Room." },
-}
-local FACTS_ROUTE_START = "s200"
+local EFM_FLAGS = "app.solid.gamemastering.EventFlagsManager"
 
-local function facts_running()
-    return State.has_received(FACTS) and not State.completed[FACTS]
+local function ev_flag(id)
+    local efm = sdk.get_managed_singleton(EFM_FLAGS)
+    return efm ~= nil and pc(function() return efm:call("evFlagCheck", id) end) == true
 end
 
 local function player_scene()
@@ -298,32 +290,109 @@ local function scene_index(code)
     return si and si.index or nil
 end
 
+local function all_on(flags)
+    for _, f in ipairs(flags) do
+        if not ev_flag(f) then return false end
+    end
+    return true
+end
+
+-- Missions with more than one place to go. Each step lasts until all of its
+-- `done` flags are on (the game raises them as that step's scene plays);
+-- the last has none and lasts until the mission completes. A step with no
+-- guide keeps the mission's own (its first trigger). Flags and places are
+-- the game's own: the event table's flag for each scene, and the position
+-- its pos-info set gives the next leg.
+local MAIN_STEPS = {
+    ["Backup for Brad"] = {
+        { done = { 270 } },                                       -- Carlito beaten in the Food Court
+        { guide = { area = 256, x = 110.0, y = 0.0, z = 140.0 } }, -- the book store in Entrance Plaza
+    },
+    ["Rescue the Professor"] = {
+        { done = { 276 } },                                       -- Barnaby found in Entrance Plaza
+        { guide = SECURITY_ROOM },
+    },
+    ["A Promise to Isabela"] = {
+        { done = { 291 } },                                       -- Isabela saved in North Plaza
+        { guide = SECURITY_ROOM },
+    },
+    ["The Last Resort"] = {
+        { done = { 296 } },                                       -- the Security Room scene
+        { done = { 2066, 2067, 2068, 2069, 2070 },                -- the five bombs
+          guide = { area = 1536, x = -180.0, y = -0.17, z = -149.95 } },
+        { guide = { area = 1792 } },                              -- up the ramp to Leisure Park
+    },
+    ["Hideout"] = {
+        { done = { 2321 } },                                      -- the Security Room scene
+        { guide = { area = 1024, x = -8.37, y = 7.0, z = -204.77 } }, -- the Hideout door in North Plaza
+    },
+}
+
+--- The step of a running main the player has to do first.
+local function current_step(name)
+    local steps = MAIN_STEPS[name]
+    if not steps then return nil end
+    for _, st in ipairs(steps) do
+        if not st.done or not all_on(st.done) then return st end
+    end
+    return steps[#steps]
+end
+
+--- `t` with its directions moved to the current step's place.
+local function stepped(name, t)
+    local st = t and current_step(name)
+    if st and st.guide then
+        t.area, t.x, t.y, t.z = st.guide.area, st.guide.x, st.guide.y, st.guide.z
+    end
+    return t
+end
+
+-- The Facts: by its scenes' flags, not by where the player is. Walking into
+-- Paradise Plaza plays EV_EVENT64 (needs 348, which the unlock raises); a
+-- spot in the Warehouse then plays EV_EVENT44 (needs 349); after that the
+-- Rooftop scene and Zombie Jessie in the Security Room (EV_EVENT45 needs
+-- 306). Until a step's scene has played the box names that step's area from
+-- anywhere, and the directions lead there one door at a time.
+local FACTS = "The Facts"
+local FACTS_PARADISE_DONE = 349    -- EV_EVENT64, the Paradise Plaza scene
+local FACTS_WAREHOUSE_DONE = 306   -- EV_EVENT44, the Warehouse scene
+-- Where the Warehouse scene's trigger sits (the game's area hit layout).
+local FACTS_WAREHOUSE_SPOT = { area = 534, x = 187.27, y = 0.0, z = 75.05 }
+local FACTS_LEGS = {
+    s230 = "Go up to the Rooftop.",
+    s231 = "Go through the vent to the Security Room.",
+}
+
+local function facts_running()
+    return State.has_received(FACTS) and not State.completed[FACTS]
+end
+
+--- Directions to `goal` from `scene`: the door out of this area on the way
+--- there when it is known, else the compass routes to the next area.
+local function route_guide(scene, goal)
+    if scene == goal then return { area = scene_index(goal) } end
+    local to = scene and next_hop(scene, goal) or goal
+    local door = to and scene and door_to(scene, to)
+    if door then
+        return { area = scene_index(scene), x = door.x, y = door.y or 0, z = door.z }
+    end
+    return { area = scene_index(to or goal) }
+end
+
 local function facts_target()
     local scene = player_scene()
+    if not ev_flag(FACTS_PARADISE_DONE) then
+        return make_target(FACTS, "Go to Paradise Plaza.", "Paradise Plaza", route_guide(scene, "s200"))
+    end
+    if not ev_flag(FACTS_WAREHOUSE_DONE) then
+        return make_target(FACTS, "Go to the Warehouse.", "Warehouse",
+            scene == "s230" and FACTS_WAREHOUSE_SPOT or route_guide(scene, "s230"))
+    end
     if scene == "s136" then
-        return make_target(FACTS,
-            "Kill Zombie Jessie.",
-            "Security Room", SECURITY_ROOM)
+        return make_target(FACTS, "Kill Zombie Jessie.", "Security Room", SECURITY_ROOM)
     end
-    local info, to
-    if FACTS_LEGS[scene] then
-        info, to = FACTS_LEGS[scene].info, FACTS_LEGS[scene].to
-    else
-        to = scene and next_hop(scene, FACTS_ROUTE_START) or nil
-        info = "Go through Paradise Plaza to the Warehouse, and then go to the Security Room."
-    end
-    local area = to and Shared.SCENE_INFO and Shared.SCENE_INFO[to]
-    local where = area and area.name or "Paradise Plaza"
-    -- In the area: the marker on the door out; the room row then never
-    -- applies (the player is in it). Elsewhere the compass routes to `to`.
-    local door = to and scene and door_to(scene, to)
-    local guide
-    if door then
-        guide = { area = scene_index(scene), x = door.x, y = door.y or 0, z = door.z }
-    elseif to then
-        guide = { area = scene_index(to) }
-    end
-    return make_target(FACTS, info, where, guide)
+    return make_target(FACTS, FACTS_LEGS[scene] or "Go to the Security Room.", "Security Room",
+        route_guide(scene, "s136"))
 end
 
 local function scene_of_index(index)
@@ -351,14 +420,8 @@ local function directed(guide)
     return { area = scene_index(scene), x = door.x, y = door.y or 0, z = door.z }
 end
 
-local EFM_FLAGS = "app.solid.gamemastering.EventFlagsManager"
 local PROLOGUE_STEP_DONE = 263     -- the opening's Entrance Plaza part is over
 local PROLOGUE_BARRICADE = 3655    -- the game queued "Something's wrong..."
-
-local function ev_flag(id)
-    local efm = sdk.get_managed_singleton(EFM_FLAGS)
-    return efm ~= nil and pc(function() return efm:call("evFlagCheck", id) end) == true
-end
 
 --- The box before Jessie is met: the game's own opening text while the
 --- opening runs, then a line of DRAP's own (the game has none) until Jessie.
@@ -406,7 +469,7 @@ local function main_target()
     if pro then return pro end
     if State.is_any_order() then
         local ao = State.any_order_status()
-        if ao.running then return target_for_main(ao.running) end
+        if ao.running then return stepped(ao.running, target_for_main(ao.running)) end
         if #ao.startable == 1 then
             return make_target(START_TITLE, string.format(
                 "%s is ready. Start it in the Scoops tab.", ao.startable[1]),
@@ -423,10 +486,10 @@ local function main_target()
     local current = scoop_unlocker.get_current_chain_scoop()
     if current and scoop_unlocker.has_received_scoop(current)
         and not State.completed[current] then
-        return target_for_main(current)
+        return stepped(current, target_for_main(current))
     end
     local active_main = find_active_main()
-    if active_main then return target_for_main(active_main) end
+    if active_main then return stepped(active_main, target_for_main(active_main)) end
     return goal_target() or waiting_target()
 end
 
