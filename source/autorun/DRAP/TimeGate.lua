@@ -320,7 +320,28 @@ local function evaluate_turbo()
     end
 end
 
+--- Overtime (flag 312), as ScoopState records it.
+local function in_overtime()
+    local S = package.loaded["DRAP/scoops/ScoopState"]
+    if not (S and S.is_endgame_reached) then return false end
+    local ok, v = pcall(S.is_endgame_reached)
+    return ok and v == true
+end
+
 local function evaluate_time_cap_mdate()
+    -- Never in Overtime. The caps all sit inside the 72 hours, so any
+    -- Overtime clock is past every one of them, and an Overtime started from
+    -- the title menu with time keys missing stood frozen at Day 4 20:00.
+    -- The cap itself is kept: a save from the 72 hours loaded later still
+    -- needs it.
+    if in_overtime() then
+        if cap_freeze_enabled then
+            cap_freeze_enabled = false
+            M.log("Overtime: time cap released")
+        end
+        return
+    end
+
     if not time_cap_mdate then
         if cap_freeze_enabled then
             cap_freeze_enabled = false
