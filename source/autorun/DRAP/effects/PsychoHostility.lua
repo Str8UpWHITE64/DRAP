@@ -127,8 +127,9 @@ local function scoop_of_survivor()
     return map
 end
 
--- Survivor scoops only. A Psychopath scoop is done when the psychopath is,
--- whatever became of the hostages, so "done" says nothing about them.
+-- Survivor scoops. A Psychopath scoop is done when the psychopath is,
+-- whatever became of the hostages, and its hostages are left as they are
+-- from then on.
 local _survivor_scoops = nil
 
 local function is_survivor_scoop(scoop_name)
@@ -146,6 +147,21 @@ local function is_survivor_scoop(scoop_name)
     return _survivor_scoops[scoop_name] == true
 end
 
+-- Psychopath scoops that are done on a cutscene rather than on a death. The
+-- captive is first met after that cutscene: Jennifer Gorman's box is left
+-- behind by the raincoats, Sophie Richard is left by the convicts. Done
+-- says nothing about them either, so they are treated like the people of a
+-- survivor scoop.
+local DONE_BEFORE_MEETING = {
+    ["The Cult"] = true,
+    ["The Convicts"] = true,
+}
+
+local function done_spares_only_delivered(scoop_name)
+    return is_survivor_scoop(scoop_name)
+        or DONE_BEFORE_MEETING[scoop_name] == true
+end
+
 --- Returns the targets (stype -> name) and, beside them, the ones whose scoop
 --- is marked done (stype -> true).
 ---
@@ -154,7 +170,8 @@ end
 --- brings them back alive with the scoop still marked done, and they used to
 --- be left friendly for the rest of the run. So a done survivor scoop no
 --- longer rules its people out: make_hostile leaves the delivered ones be,
---- and the dead are skipped as always.
+--- and the dead are skipped as always. The same goes for the captives of
+--- The Cult and The Convicts, whose scoops are done before they can be met.
 local function current_targets()
     local out = {}
     local done = {}
@@ -183,7 +200,7 @@ local function current_targets()
                 scoop_done = su.is_scoop_completed(scoop_name) == true
             end)
             if not ok then active = false end
-            if scoop_done and not is_survivor_scoop(scoop_name) then
+            if scoop_done and not done_spares_only_delivered(scoop_name) then
                 active = false
             end
         end
