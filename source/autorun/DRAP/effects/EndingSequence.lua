@@ -227,6 +227,8 @@ local psycho_invasion_seen = false
 local psycho_left_room = false
 -- os.clock() since which nothing has been on screen, or nil while a scene is.
 local psycho_quiet_since = nil
+-- os.clock() since which a Case File or help page has held the game, or nil.
+local psycho_hold_from = nil
 -- Flags this sequence turned on that were off before, so a run that does NOT
 -- end can be put back. Forcing the day 1-3 story flags and then leaving them
 -- set sends the rest of the run sideways -- Overtime autosaved with them on
@@ -322,6 +324,7 @@ function M.jump_to_ending_psycho()
     -- already counts as under way (is_jumping). From the console there is no
     -- pending goal to stop it.
     psycho_stage = 0
+    psycho_hold_from = nil
     psycho_invasion_seen = false
     psycho_left_room = false
     psycho_flags_raised = {}
@@ -382,10 +385,107 @@ local function deal_psycho_death()
     enter_stage(3, psycho_delays.capture)
 end
 
+--- Give up on the capture and finish the run with an ordinary ending, so the
+--- goal is still sent. The forced story flags only make sense with the ending
+--- they were set for; left on, the run carries them into Overtime.
+---
+--- The jump is not made here. After a run of game overs Frank can be on the
+--- game over screen or mid-load, where the clock write is lost. Re-arming
+--- lets on_frame make it once he is back in the Security Room, the same as
+--- any other ending. on_frame sets jumped before jumping and pending_ending
+--- is no longer "psycho", so this cannot come round again.
+local function fall_back_to_ending_b()
+    for _, id in ipairs(psycho_flags_raised) do
+        flag_off(id)
+        M.log("Psycho: flag " .. id .. " back off")
+    end
+    psycho_flags_raised = {}
+    -- The invasion raises 309 itself. With the Special Forces pair left on,
+    -- the 12:01 jump takes the Ending A route instead of playing Ending B.
+    for _, id in ipairs({ FLAG_SF, FLAG_SF_EXCLUDE }) do
+        if flag_is_on(id) == true then
+            flag_off(id)
+            M.log("Psycho: flag " .. id .. " (Special Forces) back off")
+        end
+    end
+    psycho_stage = nil
+    psycho_at = nil
+    pending_done_flags = ENDING_FLAGS
+    pending_ending = "b"
+    -- From the console there is no pending goal for on_frame to act on.
+    if not pending_goal_location then
+        M.jump_to_ending_b()
+        return
+    end
+    jumped = false
+    in_room_since = nil
+    M.log("Psycho: Ending B armed -- it plays once Frank is in the Security Room")
+end
+
+-- A Case File or help page holds the game on its back menu until the player
+-- accepts it: the clock stops and no scene can start. The midnight jump opens
+-- one (The Facts). The stage limits stand still meanwhile; counted through
+-- it, a player who read the page for longer than the invasion's limit lost
+-- the capture and got Ending B.
+local function back_menu_up()
+    local gm = gm_mgr:get()
+    if not gm then return false end
+    local v = tonumber(Shared.safe(function()
+        return gm:get_field("mBackMenuCurrentState")
+    end))
+    return v ~= nil and v ~= 0
+end
+
+--- Whether Frank is on foot, out of a door load and settled in his area.
+--- Reads true when PlayerReady is not there to ask.
+local function settled_on_foot()
+    local PlayerReady = package.loaded["DRAP/PlayerReady"]
+    if not (PlayerReady and PlayerReady.ready) then return true end
+    return PlayerReady.ready() == true
+end
+
+--- A save load while the sequence runs puts the clock and the story flags
+--- back. What is left would deal a death on an earlier day, which is a plain
+--- game over. Stand down and let the ending start again from the Security
+--- Room, as it does on any other load.
+local function abandon_after_load()
+    -- Stage 1 has its own limit and fallback, and the clock write that opens
+    -- it may not have been read back yet.
+    if not psycho_stage or psycho_stage < 2 then return false end
+    local TimeGate = require("DRAP/TimeGate")
+    local day = TimeGate.get_game_time()
+    if day == nil or day >= PSYCHO_INVASION[1] - 1 then return false end
+    M.log("Psycho: the clock is back on day " .. (day + 1)
+        .. " -- a save was loaded; starting the ending over")
+    for _, id in ipairs(psycho_flags_raised) do
+        flag_off(id)
+    end
+    psycho_flags_raised = {}
+    psycho_stage = nil
+    psycho_at = nil
+    psycho_hold_from = nil
+    jumped = false
+    in_room_since = nil
+    return true
+end
+
 --- One step of the Psycho sequence, from the frame loop.
 local function advance_psycho()
     local TimeGate = require("DRAP/TimeGate")
     local now = os.clock()
+    if abandon_after_load() then return end
+    if back_menu_up() then
+        psycho_hold_from = psycho_hold_from or now
+        return
+    end
+    if psycho_hold_from then
+        local held = now - psycho_hold_from
+        psycho_hold_from = nil
+        if psycho_at then psycho_at = psycho_at + held end
+        psycho_quiet_since = nil
+        M.log(string.format("Psycho: a screen held the game for %.0f s --"
+            .. " the stage limit waited", held))
+    end
     if psycho_stage == 1 then
         -- Wait for the invasion itself (event 50), not just any cutscene:
         -- another scene can play at the jump, and a death before the soldiers
@@ -422,18 +522,7 @@ local function advance_psycho()
         if not invaded then
             M.log("Psycho: the invasion never played -- NOT dealing the death."
                 .. " Falling back to Ending B so the run still finishes.")
-            -- Put the story back. These only make sense with the ending they
-            -- were set for; left on, the run carries them into Overtime.
-            for _, id in ipairs(psycho_flags_raised) do
-                flag_off(id)
-                M.log("Psycho: flag " .. id .. " back off")
-            end
-            psycho_flags_raised = {}
-            psycho_stage = nil
-            psycho_at = nil
-            pending_ending = "b"
-            pending_done_flags = ENDING_FLAGS
-            M.jump_to_ending_b()
+            fall_back_to_ending_b()
             return
         end
         TimeGate.set_game_time(table.unpack(PSYCHO_PRE_DEATH))
@@ -447,8 +536,12 @@ local function advance_psycho()
         -- broke 11:30, 11:15 and 10:30, and swallowed it on 2026-10-07. The
         -- deadline is an escape hatch -- "return while something is playing"
         -- with no limit is a hang, not a wait.
-        if not screen_clear(now) and now < psycho_at then return end
-        if not screen_clear(now) then
+        -- A death dealt while an area is loading is swallowed, and a screen
+        -- that reads clear says nothing about a door load. Frank has to be
+        -- on foot and settled in one area as well.
+        local clear = screen_clear(now) and settled_on_foot()
+        if not clear and now < psycho_at + PSYCHO_CLEAR_GRACE then return end
+        if not clear then
             M.log("Psycho: never got a clear screen -- dealing the death anyway")
         end
         deal_psycho_death()
@@ -467,10 +560,12 @@ local function advance_psycho()
             enter_stage(2, psycho_delays.settle + 30.0)
             return
         end
-        M.log("Psycho: the capture never started -- stopping here rather than"
-            .. " jumping the clock into Ending A")
-        psycho_stage = nil
-        psycho_at = nil
+        -- Stopping here would leave the forced flags on and the goal unsent
+        -- for the rest of the session. The fallback also puts the invasion's
+        -- 309/311 back off, so the 12:01 jump plays Ending B.
+        M.log("Psycho: the capture never started -- falling back to Ending B"
+            .. " so the run still finishes")
+        fall_back_to_ending_b()
     elseif psycho_stage == 4 then
         if not screen_clear(now) and now < psycho_at + PSYCHO_CLEAR_GRACE then return end
         TimeGate.set_game_time(table.unpack(PSYCHO_FINISH))
