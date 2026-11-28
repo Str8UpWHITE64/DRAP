@@ -143,7 +143,7 @@ local VEHICLE_DOOR_BUTTON = 16384  -- InputDefine.Kind.ACTION_INTERACT, the butt
 local VEHICLE_GAME_PROMPT = true
 local VEHICLE_PROMPT_EVERY = 3.5   -- seconds between refreshes of the on-screen prompt
 local vehicle_door = { next_check = 0, shown = false, shown_at = 0, was_down = false,
-    block = false, block_until = 0, refused = 0, force = false, offered = nil,
+    block = false, block_until = 0, refused = 0, force = false, game_action = false, offered = nil,
     targets = {}, inter_hit = nil, signed = 0, arrived = {} }
 
 -- One line per door load: where it went, the vehicle-door state at the jump,
@@ -686,6 +686,7 @@ end
 local function hide_vehicle_prompt()
     vehicle_door.block = false
     vehicle_door.force = false
+    vehicle_door.game_action = false
     vehicle_door.offered = nil
     if next(vehicle_door.arrived) then vehicle_door.arrived = {} end
     if vehicle_door.signed > 0 then
@@ -819,6 +820,7 @@ local function vehicle_door_check()
                 here, best_dest.area, best_dist))
         end
         vehicle_door.force = true
+        vehicle_door.game_action = true
         vehicle_door.block = false
         return
     end
@@ -849,6 +851,7 @@ local function vehicle_door_check()
             end
         end
         vehicle_door.force = true
+        vehicle_door.game_action = false
         vehicle_door.block = true
         if pressed then
             M.log(string.format("Vehicle door button at the door %s -> %s (%.1f m, radius %.1f)",
@@ -858,6 +861,7 @@ local function vehicle_door_check()
         return
     end
     vehicle_door.force = false
+    vehicle_door.game_action = false
     show_vehicle_prompt(best_dest.area, not held)
     if not pressed then return end
 
@@ -1246,15 +1250,17 @@ local function install_hook()
                         if mod_ok then
                             was_redirected = true
                             redirect_count = redirect_count + 1
-                            -- a prompt jump has put its own arrival spot on the door
-                            local moved = (vehicle_door_jump or vehicle_door.force) and 0 or retarget_vehicle_jumps(hit_data_mo, active_redirect)
+                            -- a prompt jump has put its own arrival spot on the door;
+                            -- the game's own door action has not
+                            local own_spot = vehicle_door_jump or (vehicle_door.force and not vehicle_door.game_action)
+                            local moved = own_spot and 0 or retarget_vehicle_jumps(hit_data_mo, active_redirect)
                             moved_n = moved
                             M.log(string.format("Redirected %s -> %s (was: %s)%s",
                                 door_id, get_scene_name(redirect_target), get_scene_name(original_dest),
                                 moved > 0 and string.format(", %d vehicle arrival(s) moved", moved) or ""))
                         end
                     end
-                    if not was_redirected and not (vehicle_door_jump or vehicle_door.force) then
+                    if not was_redirected and not (vehicle_door_jump or (vehicle_door.force and not vehicle_door.game_action)) then
                         restore_vehicle_jumps(hit_data_mo)
                     end
 
