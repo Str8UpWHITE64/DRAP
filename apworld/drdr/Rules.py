@@ -950,8 +950,8 @@ def set_rules(world) -> None:
         # a thousand zombies that way is slow, which suits the mode. The Queen
         # is still in the pool and still required.
         #
-        # Glitched: in the two areas with vehicles, running zombies over takes
-        # no weapon and no Queen.
+        # In the two areas with vehicles, running zombies over takes no weapon
+        # and no Queen.
         if world.options.restricted_item_mode and _threshold >= KILL_WEAPON_FROM:
             _armed = []
             if not world.spitter_only:
@@ -962,7 +962,13 @@ def set_rules(world) -> None:
                 _armed.append(Has("Queen"))
             if _armed:
                 _armed = _armed[0] if len(_armed) == 1 else And(*_armed)
+                # A key for a car parked in the area runs the zombies over
+                # instead, so it stands in for the weapon and the Queen.
+                # Restricted Item Mode always turns Car Keys on.
+                if _kill_region in KILL_CAR_KEYS:
+                    _armed = Or(_armed, Or(*[Has(k) for k in KILL_CAR_KEYS[_kill_region]]))
                 _loose = []
+                # Glitched: and the other area's car, driven over the ramp.
                 if _kill_region in KILL_CAR_KEYS:
                     _loose.append(_vehicle_in(_kill_region))
                 # The Machete Cliff carries can be blended in Paradise Plaza
