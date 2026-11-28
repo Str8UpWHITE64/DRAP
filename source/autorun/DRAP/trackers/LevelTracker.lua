@@ -50,6 +50,13 @@ ps_mgr.on_instance_changed = function(old, new)
     reset_state()
 end
 
+--- Frank's level as last read in game, or nil before the tracker is armed
+--- and has a reading (title screen, load window, prologue).
+function M.current_level()
+    if not armed then return nil end
+    return last_level
+end
+
 ------------------------------------------------------------
 -- Per-frame Update
 ------------------------------------------------------------

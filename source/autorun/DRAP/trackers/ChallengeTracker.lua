@@ -3,6 +3,7 @@
 
 local Shared = require("DRAP/Shared")
 local VehicleKills = require("DRAP/trackers/VehicleKills")
+local LevelTracker = require("DRAP/trackers/LevelTracker")
 
 local M = Shared.create_module("ChallengeTracker")
 
@@ -40,6 +41,10 @@ local CHALLENGES = {
         label   = "Reach Level",
         targets = { 10, 20, 30, 40, 50 },
         location_ids = { "Reach Level 10!", "Reach Level 20!", "Reach Level 30!", "Reach Level 40!", "Reach max level" },
+        -- The save's level only moves on autosave, so these waited for the
+        -- next door while the per-level checks went out on the level-up.
+        -- LevelTracker reads the same number live.
+        live = function() return LevelTracker.current_level() end,
     },
     zombieKilledHandTotal = {
         label   = "Zombie kills by hand",
@@ -360,6 +365,11 @@ local function handle_challenge_progress(field_name, def, state, save_obj, ss)
         -- of the next autosave, and a failed read keeps the save value.
         if live and live > v then v = live end
     end
+    if def.live then
+        local ok_live, live = pcall(def.live)
+        live = ok_live and tonumber(live) or nil
+        if live and live > v then v = live end
+    end
     if def.baseline then
         local b = baseline_for(field_name, v)
         if b == nil then return end   -- no seed yet: nothing to count against
@@ -491,6 +501,10 @@ local function dump_challenge(field_name)
     if def.live_getter and ss then
         local ok, v = pcall(function() return ss:call(def.live_getter) end)
         live = string.format(" live(%s)=%s", def.live_getter, ok and tostring(v) or "?")
+    end
+    if def.live then
+        local ok, v = pcall(def.live)
+        live = string.format(" live=%s", ok and tostring(v) or "?")
     end
     if def.baseline then
         local L = ledger()
