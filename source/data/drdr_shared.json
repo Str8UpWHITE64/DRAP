@@ -5326,6 +5326,7 @@
     {"location_name": "Pick up Machete", "item_numbers": [189], "regions": [], "requires_locations": ["Kill Cliff"]},
     {"location_name": "Pick up Real Mega Buster", "item_numbers": [58], "regions": [], "requires_items": ["Real Mega Buster"]},
     {"location_name": "Pick up Small Chainsaw", "item_numbers": [127], "regions": [], "requires_locations": ["Kill Adam"]},
-    {"location_name": "Pick up Queen", "item_numbers": [69], "regions": ["Paradise Plaza", "Colby's Movieland", "Leisure Park", "North Plaza", "Crislip's Home Saloon", "Food Court", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza", "Seon's Food and Stuff", "Maintenance Tunnel", "Warehouse"], "requires_items": ["Queen"]}
+    {"location_name": "Pick up Queen", "item_numbers": [69], "regions": ["Paradise Plaza", "Colby's Movieland", "Leisure Park", "North Plaza", "Crislip's Home Saloon", "Food Court", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza", "Seon's Food and Stuff", "Maintenance Tunnel", "Warehouse"], "requires_items": ["Queen"]},
+    {"location_name": "Pick up Book [Camera 2]", "item_numbers": [47], "regions": ["Paradise Plaza After Kent"]}
   ]
 }

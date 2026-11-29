@@ -559,6 +559,12 @@ ITEM_SANITY_SAW_BLADE_SHELF = ("Crislip's Home Saloon",)
 # Colby's after Sean and not before.
 ITEM_SANITY_AFTER_SEAN = "Colby's Movieland After Sean"
 
+# Camera 2 lies in a Paradise Plaza layout that Kent's day 3 death switches
+# on. The mod keeps that layout loading once the day 3 scoop is done, whatever
+# Kent's other days do afterwards, so it is in logic in Paradise Plaza after
+# Kent's day 3 and not before.
+ITEM_SANITY_AFTER_KENT = "Paradise Plaza After Kent"
+
 
 # ItemSanity types whose opening-sequence pickup glitched logic allows.
 ITEM_SANITY_OPENING = frozenset(
@@ -580,9 +586,11 @@ ITEM_SANITY_MANNEQUINS = frozenset(
     ("Pick up Mannequin Male", "Pick up Mannequin Female"))
 
 
-def item_sanity_rule(regions, ep_shutter, jessie, after_sean=None):
+def item_sanity_rule(regions, ep_shutter, jessie, after_sean=None, after_kent=None):
     if after_sean is None:
         after_sean = True_()
+    if after_kent is None:
+        after_kent = True_()
     """Reach any of the areas an item type is placed in, after meeting Jessie
     unless one of them is the Security Room or the Rooftop."""
     def _part(r):
@@ -592,6 +600,8 @@ def item_sanity_rule(regions, ep_shutter, jessie, after_sean=None):
             return CanReachLocation("Get grabbed by the raincoats")
         if r == ITEM_SANITY_AFTER_SEAN:
             return And(CanReachRegion("Colby's Movieland"), after_sean)
+        if r == ITEM_SANITY_AFTER_KENT:
+            return And(CanReachRegion("Paradise Plaza"), after_kent)
         return CanReachRegion(r)
     parts = [_part(r) for r in regions]
     rule = parts[0] if len(parts) == 1 else Or(*parts)
@@ -1020,11 +1030,14 @@ def set_rules(world) -> None:
         _after_sean = (Has("A Strange Group") if world.options.scoop_sanity else
                        And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"),
                            CanReachLocation("Kill Sean")))
+        # Kent's day 3 is done (the kill check carries its scoop item or
+        # time keys).
+        _after_kent = CanReachLocation("Kill Kent on day 3")
         _items_needed = item_sanity_items_needed(world.options)
         for _name, _regions in ITEM_SANITY_REGIONS.items():
             if _name in world._item_sanity_dropped_names:
                 continue
-            _rule = (item_sanity_rule(_regions, ep_shutter, _jessie, _after_sean)
+            _rule = (item_sanity_rule(_regions, ep_shutter, _jessie, _after_sean, _after_kent)
                      if _regions else True_())
             # Beside an area: the location a dish, part or drop comes from, and
             # the AP items that stand in for a source the world does not offer.
