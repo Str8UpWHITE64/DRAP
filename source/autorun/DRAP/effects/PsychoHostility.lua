@@ -25,7 +25,8 @@
 -- two Meyers have no scoop of their own. Those three are targets from the
 -- moment they exist; the rest wait for their scoop to start. The dead are
 -- left alone, and so is anyone delivered to the Security Room once their
--- scoop is done.
+-- scoop is done. Until then a captive of any scoop, Psychopath ones included,
+-- stays hostile.
 
 local Shared = require("DRAP/Shared")
 local SharedData = require("DRAP/SharedData")
@@ -127,51 +128,16 @@ local function scoop_of_survivor()
     return map
 end
 
--- Survivor scoops. A Psychopath scoop is done when the psychopath is,
--- whatever became of the hostages, and its hostages are left as they are
--- from then on.
-local _survivor_scoops = nil
-
-local function is_survivor_scoop(scoop_name)
-    if not _survivor_scoops then
-        _survivor_scoops = {}
-        local rows = SharedData.scoops()
-        if type(rows) == "table" then
-            for _, s in ipairs(rows) do
-                if s.name and s.category == "Survivor" then
-                    _survivor_scoops[s.name] = true
-                end
-            end
-        end
-    end
-    return _survivor_scoops[scoop_name] == true
-end
-
--- Psychopath scoops that are done on a cutscene rather than on a death. The
--- captive is first met after that cutscene: Jennifer Gorman's box is left
--- behind by the raincoats, Sophie Richard is left by the convicts. Done
--- says nothing about them either, so they are treated like the people of a
--- survivor scoop.
-local DONE_BEFORE_MEETING = {
-    ["The Cult"] = true,
-    ["The Convicts"] = true,
-}
-
-local function done_spares_only_delivered(scoop_name)
-    return is_survivor_scoop(scoop_name)
-        or DONE_BEFORE_MEETING[scoop_name] == true
-end
-
 --- Returns the targets (stype -> name) and, beside them, the ones whose scoop
 --- is marked done (stype -> true).
 ---
---- A survivor scoop is done when its people are all killed or all delivered,
---- and that is remembered with the seed. Loading a save from before the kill
---- brings them back alive with the scoop still marked done, and they used to
---- be left friendly for the rest of the run. So a done survivor scoop no
---- longer rules its people out: make_hostile leaves the delivered ones be,
---- and the dead are skipped as always. The same goes for the captives of
---- The Cult and The Convicts, whose scoops are done before they can be met.
+--- A scoop is done when its people are all killed or all delivered (a
+--- Psychopath scoop, when the psychopath is beaten, whatever became of the
+--- hostages), and that is remembered with the seed. Loading a save from before
+--- the kill brings them back alive with the scoop still marked done, and the
+--- captives of The Cult and The Convicts are only met after their scoop is
+--- done. So a done scoop never rules its people out: make_hostile leaves the
+--- delivered ones be, and the dead are skipped as always.
 local function current_targets()
     local out = {}
     local done = {}
@@ -200,9 +166,6 @@ local function current_targets()
                 scoop_done = su.is_scoop_completed(scoop_name) == true
             end)
             if not ok then active = false end
-            if scoop_done and not done_spares_only_delivered(scoop_name) then
-                active = false
-            end
         end
         if active then
             local stype = name_to_stype(name)
