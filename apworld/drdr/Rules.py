@@ -1084,6 +1084,11 @@ def set_rules(world) -> None:
 
     # Exclude Rescues Above code
     rescue_threshold = world.options.exclude_rescues_above.value
+    # The Savior run ends at its target, so a rung above it cannot be earned
+    # either: filler only, the same as above the slider.
+    if world.options.goal.value == 2:
+        rescue_threshold = min(rescue_threshold,
+                               world.options.number_of_survivors.value)
 
     # 48 is every survivor in the mall, so it excludes nothing -- which is how
     # the slider turns itself off, and why there is no separate toggle.
