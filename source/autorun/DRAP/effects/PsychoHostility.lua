@@ -67,17 +67,32 @@ local function is_dead(info)
     return false
 end
 
--- Targets who must stay friendly, because something other than their own
--- rescue depends on them cooperating.
+-- Targets who must stay friendly until something else is done, because that
+-- something depends on them cooperating.
 --
--- Greg opens the Paradise <-> Wonderland passage by being escorted to it, and
--- a hostile Greg can never be escorted anywhere. "Find Greg's secret passage"
--- would become uncollectable while logic still believed it reachable, and
--- progression can be placed there. He is still a kill target -- walk him to
--- the passage first, then do it.
-local HOSTILITY_EXEMPT = {
-    ["Greg Simpson"] = true,
+-- Greg opens the Paradise <-> Wonderland passage by walking Frank to it, and a
+-- hostile Greg can never do that. "Find Greg's secret passage" would become
+-- uncollectable while logic still believed it reachable, and progression can
+-- be placed there. Once he has shown it (EV_NPC54_GOAL) he has nothing left to
+-- give and is an ordinary target.
+local FLAG_GREG_PASSAGE = 1352
+local HOSTILITY_EXEMPT_UNTIL = {
+    ["Greg Simpson"] = FLAG_GREG_PASSAGE,
 }
+
+local EFM_TYPE = "app.solid.gamemastering.EventFlagsManager"
+local efm_mgr = M:add_singleton("efm", EFM_TYPE)
+
+local function flag_is_on(id)
+    local efm = efm_mgr:get()
+    if not efm then return false end
+    return Shared.safe(function() return efm:call("evFlagCheck", id) end) == true
+end
+
+local function exempt(name)
+    local flag = HOSTILITY_EXEMPT_UNTIL[name]
+    return flag ~= nil and not flag_is_on(flag)
+end
 
 local raged = {}   -- stype -> true, so the log stays quiet after the first
 
@@ -152,7 +167,7 @@ local function current_targets()
     end)
     for _, name in ipairs(pg.all_targets()) do
         local scoop_name = owner[name]
-        if HOSTILITY_EXEMPT[name] then goto continue end
+        if exempt(name) then goto continue end
         local active
         local scoop_done = false
         if not scoop_name then

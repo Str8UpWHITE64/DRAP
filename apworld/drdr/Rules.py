@@ -1401,7 +1401,13 @@ def set_rules(world) -> None:
     # once Adam is beaten, and he opens the passage. Under Split Keys the door
     # has its own key, and without it he will not join -- reaching both areas
     # by another route is not enough.
-    world.set_rule(_survivor_location(world, "Rescue Greg Simpson"), And(CanReachRegion("Wonderland Plaza"), CanReachRegion("Paradise Plaza"), CanReachLocation("Kill Adam"), (Has("Paradise Plaza - Wonderland Plaza Key") if world.options.split_keys else True_())))
+    # Psycho: the kill is open the moment the passage is, and under Psycho Greg only turns on Frank once he has shown it.
+    # The rescue needs both areas and the split key because he has to be escorted; a kill does not. The passage check
+    # asks for neither, so asking for them here shut the kill out while the passage was already in logic.
+    if getattr(world, "psycho_mode", False):
+        world.set_rule(_survivor_location(world, "Rescue Greg Simpson"), CanReachLocation("Find Greg's secret passage"))
+    else:
+        world.set_rule(_survivor_location(world, "Rescue Greg Simpson"), And(CanReachRegion("Wonderland Plaza"), CanReachRegion("Paradise Plaza"), CanReachLocation("Kill Adam"), (Has("Paradise Plaza - Wonderland Plaza Key") if world.options.split_keys else True_())))
     world.set_rule(_survivor_location(world, "Rescue Yuu Tanaka"), And(CanReachRegion("Wonderland Plaza"), (Has("Book [Japanese Conversation]") if world.options.restricted_item_mode else True_()), (Has("Japanese Tourists") if world.options.scoop_sanity else True_())))
     world.set_rule(_survivor_location(world, "Rescue Shinji Kitano"), And(CanReachRegion("Wonderland Plaza"), (Has("Book [Japanese Conversation]") if world.options.restricted_item_mode else True_()), (Has("Japanese Tourists") if world.options.scoop_sanity else True_())))
     world.set_rule(_survivor_location(world, "Rescue Tonya Waters"), And(CanReachRegion("Wonderland Plaza"), (Has("Lovers") if world.options.scoop_sanity else Has("DAY2_06_AM"))))
