@@ -552,9 +552,10 @@ class DRWorld(World):
 
     # Stickers 15-17 can be photographed from Paradise Plaza through the
     # theatre front (glitched logic only), so they are created there and
-    # their rule still asks for Colby's. Only while Paradise is the one way
-    # into Colby's: under Door Locks it is not, and the move would add a
-    # requirement.
+    # their rule still asks for Colby's. Under Door Locks Paradise is not the
+    # one way into Colby's, so a Paradise Plaza region would add a
+    # requirement; they are created in the Heliport there, and the rule alone
+    # carries the access (Colby's, or Paradise Plaza when glitched).
     COLBYS_FROM_PARADISE = ("Photograph PP Sticker 15", "Photograph PP Sticker 16",
                             "Photograph PP Sticker 17")
 
@@ -567,8 +568,8 @@ class DRWorld(World):
             "Tennis Ball", "Basketball", "Gold Sphere", "Gryffindor Shield"))
 
     def _region_of(self, loc_name, default):
-        if loc_name in self.COLBYS_FROM_PARADISE and not self.door_locks_active:
-            return "Paradise Plaza"
+        if loc_name in self.COLBYS_FROM_PARADISE:
+            return "Heliport" if self.door_locks_active else "Paradise Plaza"
         if loc_name in self.OPENING_STICKERS:
             return "Security Room"
         return self.REGION_OVERRIDES.get(loc_name, default)
