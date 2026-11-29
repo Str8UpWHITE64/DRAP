@@ -130,18 +130,6 @@ KILL_CAR_KEYS = {
     "Maintenance Tunnel": ("Sedan Key", "Truck Key"),
 }
 
-# Where each car is parked. A key on its own is not a car -- the player has to
-# reach it -- and under Door Randomizer vehicles cannot be driven between
-# areas, so pairing each key with its home region is correct either way. The
-# convicts' Humvee is absent for the same reason it is absent above: it does
-# not exist until they have been dealt with.
-CAR_HOME = {
-    "Sedan Key": "Maintenance Tunnel",
-    "Truck Key": "Maintenance Tunnel",
-    "Sports Car Key": "Leisure Park",
-    "Motorcycle Key": "Leisure Park",
-}
-
 # Where an SMG can actually be picked up, confirmed in game. Leisure Park has
 # none, so naming the item there on its own would ask for something the area
 # cannot supply -- it has to be carried in from one of these.
@@ -686,11 +674,8 @@ def set_rules(world) -> None:
     # --------------------------------------------------------------------
     # Region access: doors and entrances
     # --------------------------------------------------------------------
-    # The Leisure Park <-> Maintenance Tunnel ramp, named because the Car Keys
-    # rules need the same door: it is the only route a vehicle can take
-    # between those two, so reaching either by another door proves nothing.
-    # Free until the door rules below say otherwise.
-    _ramp_to_tunnel = True_()
+    # The Tunnel -> Leisure Park ramp, named because the vehicle jump needs the
+    # same door. Free until the door rules below say otherwise.
     _ramp_to_park = True_()
 
     if not world.options.door_randomizer:
@@ -718,9 +703,8 @@ def set_rules(world) -> None:
                       _door("North Plaza Key", "Leisure Park - North Plaza Key"))
         world.set_rule(world.multiworld.get_entrance("Maintenance Tunnel -> Meat Processing Area", world.player),
                       _door("Meat Processing Area Key", "Maintenance Tunnel - Meat Processing Area Key"))
-        _ramp_to_tunnel = _door("Maintenance Tunnel Key", "Leisure Park - Maintenance Tunnel Key")
         world.set_rule(world.multiworld.get_entrance("Leisure Park -> Maintenance Tunnel", world.player),
-                      _ramp_to_tunnel)
+                      _door("Maintenance Tunnel Key", "Leisure Park - Maintenance Tunnel Key"))
         world.set_rule(world.multiworld.get_entrance("Leisure Park -> Paradise Plaza", world.player),
                       _door("Paradise Plaza Key", "Leisure Park - Paradise Plaza Key"))
         world.set_rule(world.multiworld.get_entrance("Food Court -> Al Fresca Plaza", world.player),
@@ -900,26 +884,21 @@ def set_rules(world) -> None:
         world.set_rule(world.multiworld.get_location(f"Reach Level {level}", world.player),
                       _level_points(level))
 
-    # A car crossing between the two areas has to take the ramp, so the
-    # ramp's own door is required on top of reaching the far side. Region
-    # access alone is not enough: Leisure Park also opens from North Plaza
-    # and Paradise, and neither of those is drivable.
-    def _drive_from(key_name):
-        home = CAR_HOME[key_name]
-        if home == "Maintenance Tunnel":
-            return And(Has(key_name), CanReachRegion(home), _ramp_to_park)
-        return And(Has(key_name), CanReachRegion(home), _ramp_to_tunnel)
+    def _north_plaza_bike():
+        """The North Plaza motorcycle. The mod parks it there once Girl
+        Hunting is under way, which ScoopSanity hands out as an item and
+        otherwise means getting through the scoop itself."""
+        _bike = And(Has("Motorcycle Key"), CanReachRegion("North Plaza"))
+        if not world.options.scoop_sanity:
+            _bike = And(_bike, CanReachLocation("Complete Girl Hunting"))
+        return _bike
 
-    def _vehicle_in(area):
-        """A vehicle to drive in `area` (the Tunnel or Leisure Park). A car
-        parked there, or under Car Keys a key for one -- or another area's car
-        driven over the ramp, which Door Randomizer rules out."""
-        if not world.options.car_keys:
-            return CanReachRegion(area)
-        _alts = [And(CanReachRegion(area), Or(*[Has(k) for k in KILL_CAR_KEYS[area]]))]
-        if not world.options.door_randomizer:
-            _alts += [_drive_from(k) for k, home in CAR_HOME.items() if home != area]
-        return Or(*_alts)
+    def _car_in(area):
+        """A car to run zombies over in `area`: a key for one parked there.
+        Not the convicts' Humvee, and not a car driven in from elsewhere."""
+        if area == "North Plaza":
+            return _north_plaza_bike()
+        return And(CanReachRegion(area), Or(*[Has(k) for k in KILL_CAR_KEYS[area]]))
 
     # Zombie kill checks. They sit in their own region, so every one needs its
     # rule spelled out -- see the note in Locations.py.
@@ -944,14 +923,7 @@ def set_rules(world) -> None:
         if world.options.car_keys:
             _car_from = KILL_CAR_FROM.get(_kill_region)
             if _car_from is not None and _threshold >= _car_from:
-                _car = Or(*[Has(k) for k in KILL_CAR_KEYS[_kill_region]])
-                # Glitched: the other area's cars, driven over the ramp. Not
-                # under Door Randomizer, where cars stay in their own area.
-                if not world.options.door_randomizer:
-                    _car = or_glitched(_car, Or(*[
-                        _drive_from(k) for k, home in CAR_HOME.items()
-                        if home != _kill_region]))
-                _parts.append(_car)
+                _parts.append(Or(*[Has(k) for k in KILL_CAR_KEYS[_kill_region]]))
 
         # Something to kill with, and the Queen on top from 2000.
         #
@@ -960,8 +932,8 @@ def set_rules(world) -> None:
         # a thousand zombies that way is slow, which suits the mode. The Queen
         # is still in the pool and still required.
         #
-        # In the two areas with vehicles, running zombies over takes no weapon
-        # and no Queen.
+        # A car in the area runs the zombies over, so it stands in for the
+        # weapon and the Queen, in North Plaza as well.
         if world.options.restricted_item_mode and _threshold >= KILL_WEAPON_FROM:
             _armed = []
             if not world.spitter_only:
@@ -972,15 +944,11 @@ def set_rules(world) -> None:
                 _armed.append(Has("Queen"))
             if _armed:
                 _armed = _armed[0] if len(_armed) == 1 else And(*_armed)
-                # A key for a car parked in the area runs the zombies over
-                # instead, so it stands in for the weapon and the Queen.
                 # Restricted Item Mode always turns Car Keys on.
-                if _kill_region in KILL_CAR_KEYS:
-                    _armed = Or(_armed, Or(*[Has(k) for k in KILL_CAR_KEYS[_kill_region]]))
+                if world.options.car_keys and (
+                        _kill_region in KILL_CAR_KEYS or _kill_region == "North Plaza"):
+                    _armed = Or(_armed, _car_in(_kill_region))
                 _loose = []
-                # Glitched: and the other area's car, driven over the ramp.
-                if _kill_region in KILL_CAR_KEYS:
-                    _loose.append(_vehicle_in(_kill_region))
                 # The Machete Cliff carries can be blended in Paradise Plaza
                 # from a Katana and a Hunting Knife instead.
                 if _kill_region == "Crislip's Home Saloon":
@@ -1462,17 +1430,13 @@ def set_rules(world) -> None:
     # With Restricted Items or Car Keys the Tunnel alone is not enough to kill a
     # thousand, so the challenge takes the same rule as the Tunnel area check at
     # 1000 (points gate, plus the SMG under Restricted Items).
-    # Glitched: with a vehicle in the Tunnel or Leisure Park, any of the four
-    # total-kill counts can be driven up in that one area, so none of them
-    # waits on the rest of the mall or on Ending A.
-    _drive_kills = Or(_vehicle_in("Maintenance Tunnel"), _vehicle_in("Leisure Park"))
     if world.options.restricted_item_mode or world.options.car_keys:
-        world.set_rule(world.multiworld.get_location("Kill 1000 zombies", world.player), or_glitched(_area_kill_rule("Maintenance Tunnel", 1000), _drive_kills))
+        world.set_rule(world.multiworld.get_location("Kill 1000 zombies", world.player), _area_kill_rule("Maintenance Tunnel", 1000))
     else:
-        world.set_rule(world.multiworld.get_location("Kill 1000 zombies", world.player), or_glitched(CanReachRegion("Maintenance Tunnel"), _drive_kills))
-    world.set_rule(world.multiworld.get_location("Kill 2000 zombies", world.player), or_glitched(And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachLocation("Kill 1000 zombies")), _drive_kills))
-    world.set_rule(world.multiworld.get_location("Kill 5000 zombies", world.player), or_glitched(And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 2000 zombies")), _drive_kills))
-    world.set_rule(world.multiworld.get_location("Kill 10000 zombies", world.player), or_glitched(And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 5000 zombies"), ending_a_rule), _drive_kills))
+        world.set_rule(world.multiworld.get_location("Kill 1000 zombies", world.player), CanReachRegion("Maintenance Tunnel"))
+    world.set_rule(world.multiworld.get_location("Kill 2000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachLocation("Kill 1000 zombies")))
+    world.set_rule(world.multiworld.get_location("Kill 5000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 2000 zombies")))
+    world.set_rule(world.multiworld.get_location("Kill 10000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 5000 zombies"), ending_a_rule))
     # Glitched: the distance adds up wherever Frank walks, so getting out of
     # the Security Room and Rooftop is enough.
     world.set_rule(world.multiworld.get_location("Walk a quarter marathon", world.player), or_glitched(And(CanReachRegion("Leisure Park"), CanReachRegion("Al Fresca Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Food Court"), CanReachRegion("Paradise Plaza"), CanReachRegion("Seon's Food and Stuff"), CanReachRegion("Crislip's Home Saloon"), CanReachRegion("Colby's Movieland")), CanReachRegion("Warehouse")))
@@ -1659,39 +1623,25 @@ def set_rules(world) -> None:
         world.set_rule(world.multiworld.get_location("Frank the pimp", world.player), And(CanReachRegion("Paradise Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill Jo"), CanReachRegion("Food Court"), CanReachRegion("Entrance Plaza"), (AtLeast(8, *[Has(s) for s, c in SCOOP_SURVIVOR_COUNTS.items() for _ in range(c[1])]) if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
     # Car Keys moves the vehicle challenges behind the key for a vehicle that
     # is actually in the region. Leisure Park parks the sports car and a
-    # motorcycle; the Maintenance Tunnels have the sedan and the box truck.
+    # motorcycle; the Maintenance Tunnels have the sedan and the box truck; the
+    # motorcycle also turns up in North Plaza (see _north_plaza_bike). Cars
+    # that are not parked where they are needed do not count, except the one
+    # drive over the Tunnel ramp that the jump allows.
     if world.options.car_keys:
-        # Door Randomizer stops vehicles being driven between areas, so a car
-        # is only usable where it is parked. Without it they can be driven
-        # anywhere, and only collecting them is region-bound.
-        _cars_travel = not world.options.door_randomizer
-
         # The ramp is in Leisure Park and only these two can take it.
-        _jump_alts = [And(Has("Sports Car Key"), CanReachRegion("Leisure Park"))]
-        if _cars_travel:
-            # The sedan lives in the Tunnel, so this route means fetching it
-            # and driving it over the ramp.
-            _jump_alts.append(_drive_from("Sedan Key"))
-        _jump_rule = Or(*_jump_alts) if len(_jump_alts) > 1 else _jump_alts[0]
-        # Glitched: the North Plaza motorcycle off one of North Plaza's own
-        # ramps. It never leaves the area, so Door Randomizer does not matter.
-        # The mod puts the bike there from Meeting Jessie on; that is named
-        # because shuffled Rooftop/Warehouse doors can open North Plaza first.
-        _jump_rule = or_glitched(_jump_rule,
-                                 And(Has("Motorcycle Key"), CanReachRegion("North Plaza"),
-                                     CanReachLocation("Meet Jessie in the Warehouse")))
-
-        # Counts this high are only practical in the Tunnel, so it stays
-        # required either way. What can satisfy it is what differs: any car
-        # when they can be driven over, only a Tunnel one when they cannot.
-        if _cars_travel:
-            _usable = [And(Has(_k), CanReachRegion(_r))
-                       if _r == "Maintenance Tunnel" else _drive_from(_k)
-                       for _k, _r in CAR_HOME.items()]
-            _kill_rule = And(CanReachRegion("Maintenance Tunnel"), Or(*_usable))
-        else:
-            _kill_rule = And(CanReachRegion("Maintenance Tunnel"),
-                             Or(Has("Sedan Key"), Has("Truck Key")))
+        _jump_alts = [And(Has("Sports Car Key"), CanReachRegion("Leisure Park")),
+                      _north_plaza_bike()]
+        if not world.options.door_randomizer:
+            # The sedan or truck is fetched from the Tunnel and driven up the
+            # ramp. Under Split Keys that ramp is the one door that counts.
+            _ramp = (Has("Leisure Park - Maintenance Tunnel Key")
+                     if world.options.split_keys else _ramp_to_park)
+            _jump_alts.append(And(CanReachRegion("Maintenance Tunnel"),
+                                  Or(Has("Sedan Key"), Has("Truck Key")),
+                                  CanReachRegion("Leisure Park"), _ramp))
+        _jump_rule = Or(*_jump_alts)
+        _kill_rule = Or(_car_in("Leisure Park"), _car_in("Maintenance Tunnel"),
+                        _north_plaza_bike())
     else:
         _jump_rule = CanReachRegion("Leisure Park")
         _kill_rule = CanReachRegion("Maintenance Tunnel")
