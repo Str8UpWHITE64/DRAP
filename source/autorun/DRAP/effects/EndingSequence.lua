@@ -454,8 +454,10 @@ local function abandon_after_load()
     if not psycho_stage or psycho_stage < 2 then return false end
     local TimeGate = require("DRAP/TimeGate")
     local day = TimeGate.get_game_time()
-    if day == nil or day >= PSYCHO_INVASION[1] - 1 then return false end
-    M.log("Psycho: the clock is back on day " .. (day + 1)
+    -- Every stage from here on runs on the invasion's day or later, so a
+    -- clock before it is a save from before the sequence began, whichever day.
+    if day == nil or day >= PSYCHO_INVASION[1] then return false end
+    M.log("Psycho: the clock is back on day " .. day
         .. " -- a save was loaded; starting the ending over")
     for _, id in ipairs(psycho_flags_raised) do
         flag_off(id)
