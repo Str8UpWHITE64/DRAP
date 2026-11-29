@@ -1709,6 +1709,12 @@ def set_rules(world) -> None:
                 world.multiworld.get_location("Kill {} survivors".format(_n),
                                               world.player),
                 AtLeast(_n, *_kill_locs))
+            # The run ends the moment the kill goal is met, so a rung above
+            # it cannot be earned: filler only, like rescues above the cap.
+            if _n > world.options.number_of_kills.value:
+                world.multiworld.get_location(
+                    "Kill {} survivors".format(_n),
+                    world.player).progress_type = LocationProgressType.EXCLUDED
         # Every target is met before it is killed.
         if world.options.scoop_sanity:
             world.set_rule(world.multiworld.get_location("Encounter 10 survivors", world.player),
