@@ -60,6 +60,11 @@ class ItemSanity(Toggle):
     The Real Mega Buster and Laser Sword only spawn in the Security Room once
     their item is received.
 
+    Pick up Machinegun and Pick up Rocket Launcher are Overtime checks: the
+    Special Forces carry them. They only exist when the goal includes Overtime,
+    and under Overtime Checks Filler they hold only filler. Exclude Overpowered
+    Items drops the Rocket Launcher one.
+
     Cannot be combined with Spitter Only.
     """
     display_name = "ItemSanity"

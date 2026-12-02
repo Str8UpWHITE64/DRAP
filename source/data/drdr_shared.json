@@ -5331,6 +5331,9 @@
     {"location_name": "Pick up Queen", "item_numbers": [69], "regions": ["Paradise Plaza", "Colby's Movieland", "Leisure Park", "North Plaza", "Crislip's Home Saloon", "Food Court", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza", "Seon's Food and Stuff", "Maintenance Tunnel", "Warehouse"], "requires_items": ["Queen"]},
     {"location_name": "Pick up Book [Camera 2]", "item_numbers": [47], "regions": ["Paradise Plaza After Kent"]},
     {"location_name": "Pick up Potted Plant", "item_numbers": [57], "regions": ["Paradise Plaza", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza Storefronts"]},
-    {"location_name": "Pick up Small Flower Pot", "item_numbers": [100], "regions": ["Paradise Plaza", "Wonderland Plaza"]}
+    {"location_name": "Pick up Small Flower Pot", "item_numbers": [100], "regions": ["Paradise Plaza", "Wonderland Plaza"]},
+    {"location_name": "Pick up Machinegun", "item_numbers": [134], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
+    {"location_name": "Pick up Rocket Launcher", "item_numbers": [157], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
+    {"location_name": "Pick up Heavy Machinegun", "item_numbers": [265], "regions": [], "requires_locations": ["Kill the convicts"]}
   ]
 }

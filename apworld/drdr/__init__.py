@@ -7,7 +7,7 @@ from Options import OptionError, item_and_loc_options
 
 from worlds.AutoWorld import World, WebWorld
 
-from .Items import DRItem, DRItemCategory, item_dictionary, key_item_names, item_descriptions, BuildItemPool, trap_weights, specialty_items, overpowered_items, progression_skills, microwave_food_items, challenge_tool_items, kill_filler_items, item_sanity_item_names, item_sanity_items_needed, item_sanity_overpowered, KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive
+from .Items import DRItem, DRItemCategory, item_dictionary, key_item_names, item_descriptions, BuildItemPool, trap_weights, specialty_items, overpowered_items, progression_skills, microwave_food_items, challenge_tool_items, kill_filler_items, item_sanity_item_names, item_sanity_items_needed, item_sanity_overpowered, item_sanity_overtime_only, KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive
 from .Locations import kill_sanity_location_groups
 from .Locations import (DRLocation, DRLocationCategory, location_tables,
                         location_dictionary, ZOMBIE_KILL_TIERS,
@@ -375,6 +375,10 @@ class DRWorld(World):
         self._item_sanity_dropped_names = (
             {"Pick up " + _n for _n in item_sanity_overpowered}
             if self.item_sanity and self.options.exclude_overpowered_items else set())
+        # Overtime-only pickups need Ending S: any other goal drops them.
+        if self.item_sanity and self.options.goal.value != 0:
+            self._item_sanity_dropped_names |= {
+                "Pick up " + _n for _n in item_sanity_overtime_only}
 
         # PP-bonus entries whose requires_location predecessor isn't enabled
         # this seed (e.g. First Aid Kit needs "Clean up... Register 6!" which

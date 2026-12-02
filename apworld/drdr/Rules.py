@@ -25,7 +25,7 @@ from .shared_data import (
     SCOOP_COMPLETION_MAP, SCOOP_EVENTS, SCOOP_REGION_REQUIREMENTS,
     SCOOP_SPLIT_KEY_DOORS as SPLIT_KEY_SCOOP_DOORS,
 )
-from .Items import KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive, item_sanity_items_needed
+from .Items import KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive, item_sanity_items_needed, item_sanity_overtime_only
 
 
 # Level requirements for each main scoop position (0-indexed) in the shuffled order.
@@ -1897,6 +1897,8 @@ def set_rules(world) -> None:
             or (_d.category == DRLocationCategory.SPECIAL_FORCES_SCOOP
                 and not world.options.special_forces_mode.value)
         }
+        if getattr(world, "item_sanity", False):
+            _overtime_names |= {"Pick up " + _n for _n in item_sanity_overtime_only}
         if world.options.goal.value == 0:
             # Ending S: the Ending A check sits just before Overtime, so it
             # is filler-only too. On the Ending A goal it IS the goal.

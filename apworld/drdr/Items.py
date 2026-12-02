@@ -584,6 +584,17 @@ item_sanity_item_names = frozenset(
 # mode, not only Restricted -- except the Queen, see item_sanity_items_needed.
 item_sanity_required_items = frozenset(
     _n for _e in ITEM_SANITY for _n in _e.get("requires_items", ()))
+# Pickups only the Overtime soldiers (or other Overtime sources) can give: the
+# check exists on the Ending S goal alone, and holds only filler under
+# Overtime Checks Filler. Item names, without "Pick up ".
+item_sanity_overtime_only = frozenset(
+    _e["location_name"][len(_PICK_UP):] for _e in ITEM_SANITY
+    if _e.get("overtime_only") and _e["location_name"].startswith(_PICK_UP))
+
+
+def item_sanity_overtime_off(options) -> bool:
+    """True when the goal drops Overtime, so its pickup checks do not exist."""
+    return options.goal.value != 0
 
 
 def item_sanity_items_needed(options) -> frozenset:
@@ -675,7 +686,8 @@ progression_skills = {
 
 # With Exclude Overpowered Items on, the ItemSanity checks that wait for an
 # overpowered item are dropped and the item stays out of the pool.
-item_sanity_overpowered = frozenset(overpowered_items & item_sanity_required_items)
+item_sanity_overpowered = frozenset(
+    overpowered_items & (item_sanity_required_items | item_sanity_overtime_only))
 
 
 def trap_weights(options):
@@ -829,6 +841,8 @@ def BuildItemPool(random, count, options, excluded_scoop_names=(),
             if item_name in _have or item_name not in item_dictionary:
                 continue
             if _drop_overpowered and item_name in item_sanity_overpowered:
+                continue
+            if item_name in item_sanity_overtime_only and item_sanity_overtime_off(options):
                 continue
             item_pool.append(item_dictionary[item_name])
             _have.add(item_name)
