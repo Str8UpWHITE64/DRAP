@@ -1471,7 +1471,7 @@ def set_rules(world) -> None:
     world.set_rule(world.multiworld.get_location("Meet Adam", world.player), And(CanReachRegion("Wonderland Plaza"), (Has("Out of Control") if world.options.scoop_sanity else True_())))
     world.set_rule(world.multiworld.get_location("Kill Adam", world.player), CanReachLocation("Meet Adam"))
 
-    world.set_rule(world.multiworld.get_location("Meet Cliff", world.player), And(CanReachRegion("Crislip's Home Saloon"), (Has("The Hatchet Man") if world.options.scoop_sanity else Has("DAY2_06_AM"))))
+    world.set_rule(world.multiworld.get_location("Meet Cliff", world.player), (And(CanReachRegion("Crislip's Home Saloon"), CanReachRegion("North Plaza"), Has("The Hatchet Man")) if world.options.scoop_sanity else And(CanReachRegion("Crislip's Home Saloon"), Has("DAY2_06_AM"))))
     world.set_rule(world.multiworld.get_location("Kill Cliff", world.player), CanReachLocation("Meet Cliff"))
 
     world.set_rule(world.multiworld.get_location("Meet Jo", world.player), And(CanReachRegion("Wonderland Plaza"), (Has("Above the Law") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))

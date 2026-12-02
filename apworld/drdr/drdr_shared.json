@@ -4193,6 +4193,7 @@
     },
     {
       "name": "The Hatchet Man",
+      "required_regions": ["Crislip's Home Saloon", "North Plaza"],
       "category": "Psychopath",
       "flags": [
         782,
