@@ -656,6 +656,13 @@ class DRWorld(World):
                     continue
                 if a not in regions or b not in regions:
                     continue
+                # Without ScoopSanity the Security Room and Entrance Plaza
+                # doorway is cutscene-only and the mod walks the player past
+                # it, so it is no way through. Left in, the whole mall opens
+                # with one area key and skips the Rooftop and the Warehouse.
+                if (not self.options.scoop_sanity and not redirect
+                        and {a, b} == {"Security Room", "Entrance Plaza"}):
+                    continue
                 for x, y in ((a, b), (b, a)):
                     if (x, y) in seen:
                         continue

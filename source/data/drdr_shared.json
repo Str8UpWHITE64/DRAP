@@ -3661,6 +3661,7 @@
     },
     {
       "name": "Gun Shop Standoff",
+      "required_regions": ["North Plaza", "Rooftop"],
       "category": "Survivor",
       "flags": [
         819,

@@ -1409,9 +1409,9 @@ def set_rules(world) -> None:
     # Survivors in North Plaza
     world.set_rule(_survivor_location(world, "Rescue David Bailey"), And(CanReachRegion("North Plaza"), (Has("Shadow of the North Plaza") if world.options.scoop_sanity else True_())))
     world.set_rule(_survivor_location(world, "Rescue Kindell Johnson"), And(CanReachRegion("North Plaza"), (Has("Dressed for Action") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM")))))
-    world.set_rule(_survivor_location(world, "Rescue Brett Styles"), And(CanReachRegion("North Plaza"), (Has("Gun Shop Standoff") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM")))))
-    world.set_rule(_survivor_location(world, "Rescue Jonathan Picardson"), And(CanReachRegion("North Plaza"), (Has("Gun Shop Standoff") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM")))))
-    world.set_rule(_survivor_location(world, "Rescue Alyssa Laurent"), And(CanReachRegion("North Plaza"), (Has("Gun Shop Standoff") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM")))))
+    world.set_rule(_survivor_location(world, "Rescue Brett Styles"), And(*[CanReachRegion(_r) for _r in SCOOP_REGION_REQUIREMENTS["Gun Shop Standoff"]], (Has("Gun Shop Standoff") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM")))))
+    world.set_rule(_survivor_location(world, "Rescue Jonathan Picardson"), And(*[CanReachRegion(_r) for _r in SCOOP_REGION_REQUIREMENTS["Gun Shop Standoff"]], (Has("Gun Shop Standoff") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM")))))
+    world.set_rule(_survivor_location(world, "Rescue Alyssa Laurent"), And(*[CanReachRegion(_r) for _r in SCOOP_REGION_REQUIREMENTS["Gun Shop Standoff"]], (Has("Gun Shop Standoff") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM")))))
 
     # Survivors locked behind Hatchet Man (requires both North Plaza and Crislip's Home Saloon)
     world.set_rule(_survivor_location(world, "Rescue Josh Manning"), And(CanReachRegion("North Plaza"), CanReachRegion("Crislip's Home Saloon"), (Has("The Hatchet Man") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), CanReachLocation("Kill Cliff")))))
