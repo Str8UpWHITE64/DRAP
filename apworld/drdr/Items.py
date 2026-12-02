@@ -214,9 +214,11 @@ _all_items = [DRItemData(row[0], row[1], row[2]) for row in [
     # could register it and it was never obtainable -- while "Kill 100
     # zombies with an RPG" has always been a location.
     ("Rocket Launcher", 205, DRItemCategory.WEAPON),
-    # ItemSanity's two types the game lists but the pool never had: with
+    # ItemSanity's types the game lists but the pool never had: with
     # Restricted Item Mode a pickup waits for its item, so they need one.
-    ("Potted Plant", 206, DRItemCategory.WEAPON),
+    ("Large Flower Pot", 206, DRItemCategory.WEAPON),
+    ("Potted Plant", 208, DRItemCategory.WEAPON),
+    ("Small Flower Pot", 209, DRItemCategory.WEAPON),
     ("Stepladder", 207, DRItemCategory.WEAPON),
     ("TV", 165, DRItemCategory.WEAPON),
     ("Vase", 166, DRItemCategory.WEAPON),

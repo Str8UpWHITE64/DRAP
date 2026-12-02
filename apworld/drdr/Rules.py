@@ -558,7 +558,7 @@ ITEM_SANITY_AFTER_KENT = "Paradise Plaza After Kent"
 ITEM_SANITY_OPENING = frozenset(
     "Pick up " + _n for _n in (
         "HDTV", "Bench", "2 x 4", "Baseball Bat", "Garbage Can", "Snack", "Shotgun",
-        "Apple", "Coffee Creamer", "Lead Pipe", "Potted Plant Bamboo", "Sign", "Potted Plant"))
+        "Apple", "Coffee Creamer", "Lead Pipe", "Potted Plant Bamboo", "Sign", "Large Flower Pot"))
 
 
 # Types the opening sequence hands out wherever their normal areas are: the
