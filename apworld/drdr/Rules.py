@@ -560,8 +560,14 @@ ITEM_SANITY_BLENDED = {
                                ("Chainsaw", "Sword")],
     "Pick up Laser Sword": [("Real Mega Buster", "Toy Laser Sword")],
     "Pick up Real Mega Buster": [("Laser Sword", "Mega Buster")],
+    "Pick up Machinegun": [("Submachine Gun",)],
+    "Pick up Heavy Machinegun": [("Machinegun",), ("Mega Buster", "Machinegun")],
+    "Pick up Rocket Launcher": [("Propane Tank", "Handgun"), ("Fire Extinguisher", "Mega Buster")],
 }
 ITEM_SANITY_BLENDED_HELD = frozenset({"Real Mega Buster", "Laser Sword"})
+# An ingredient that is itself blended first: the Machinegun's own check is
+# Overtime-only, so the Heavy Machinegun takes it from two Submachine Guns.
+ITEM_SANITY_BLENDED_MADE = {"Machinegun": ("Submachine Gun",)}
 ITEM_SANITY_BLENDER_REGIONS = ("Paradise Plaza", "Colby's Movieland",
                                "Al Fresca Plaza", "Food Court")
 ITEM_SANITY_AFTER_SEAN = "Colby's Movieland After Sean"
@@ -1043,15 +1049,22 @@ def set_rules(world) -> None:
             if _name in ITEM_SANITY_BLENDED:
                 _blends = []
                 for _pair_names in ITEM_SANITY_BLENDED[_name]:
+                    _inputs = [_j for _i in _pair_names
+                               for _j in ITEM_SANITY_BLENDED_MADE.get(_i, (_i,))]
                     if any(("Pick up " + _i) in world._item_sanity_dropped_names
-                           for _i in _pair_names if _i not in ITEM_SANITY_BLENDED_HELD):
+                           for _i in _inputs if _i not in ITEM_SANITY_BLENDED_HELD):
                         continue
                     # A sent item stands in for the half of the loop that
                     # only exists after the game, so the two never wait on
                     # each other.
                     _pair = [Has(_i) if _i in ITEM_SANITY_BLENDED_HELD
                              else CanReachLocation("Pick up " + _i)
-                             for _i in dict.fromkeys(_pair_names)]
+                             for _i in dict.fromkeys(_inputs)]
+                    # Restricted Item Mode refuses a blended ingredient that
+                    # has not been sent, the same as a picked-up one.
+                    if world.options.restricted_item_mode:
+                        _pair += [Has(_i) for _i in dict.fromkeys(_pair_names)
+                                  if _i in ITEM_SANITY_BLENDED_MADE]
                     _blends.append(And(*_pair) if len(_pair) > 1 else _pair[0])
                 if _blends:
                     _rule = or_glitched(_rule, And(
