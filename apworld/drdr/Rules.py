@@ -545,6 +545,25 @@ ITEM_SANITY_SAW_BLADE_SHELF = ("Crislip's Home Saloon",)
 # Sean's sword and the Brainwashing Tips book lie in Colby's once he is down
 # and stay there (the mod keeps their layout loading), so they are in logic in
 # Colby's after Sean and not before.
+# Weapons the Blender makes from two others (Om222Setting_UD), for the ones
+# that have a pickup check. Any pair works. Every Blender stands in one of
+# the areas below. The Laser Sword and the Real Mega Buster are a loop:
+# each needs the other, so the half that only exists after the game must be
+# a sent item.
+ITEM_SANITY_BLENDED = {
+    "Pick up Ceremonial Sword": [("Cleaver", "Katana"), ("Bass Guitar", "Katana"),
+                                 ("Hunting Knife", "Sword"), ("Electric Guitar", "Sword")],
+    "Pick up Machete": [("Katana", "Hunting Knife"), ("Katana", "Nightstick"),
+                        ("Cleaver", "Nightstick"), ("Hunting Knife",)],
+    "Pick up Small Chainsaw": [("Chainsaw", "Dumbbell"), ("Chainsaw", "Handgun"),
+                               ("Chainsaw", "Saw Blade"), ("Chainsaw", "Katana"),
+                               ("Chainsaw", "Sword")],
+    "Pick up Laser Sword": [("Real Mega Buster", "Toy Laser Sword")],
+    "Pick up Real Mega Buster": [("Laser Sword", "Mega Buster")],
+}
+ITEM_SANITY_BLENDED_HELD = frozenset({"Real Mega Buster", "Laser Sword"})
+ITEM_SANITY_BLENDER_REGIONS = ("Paradise Plaza", "Colby's Movieland",
+                               "Al Fresca Plaza", "Food Court")
 ITEM_SANITY_AFTER_SEAN = "Colby's Movieland After Sean"
 
 # Camera 2 lies in a Paradise Plaza layout that Kent's day 3 death switches
@@ -1019,11 +1038,26 @@ def set_rules(world) -> None:
                     and (_name in ITEM_SANITY_OPENING_ANYWHERE
                          or any(r in ("Rooftop", "Entrance Plaza") for r in _regions))):
                 _rule = or_glitched(_rule, True_())
-            # Glitched: the Ceremonial Sword blended in Paradise Plaza from a
-            # Katana and a Bass Guitar, with no wait for Sean.
-            if _name == "Pick up Ceremonial Sword":
-                _rule = or_glitched(_rule, And(_jessie, CanReachRegion("Paradise Plaza"),
-                                               Has("Book [Blender]")))
+            # Glitched: a weapon blended from two others, with no wait for the
+            # carrier or the layout that holds it.
+            if _name in ITEM_SANITY_BLENDED:
+                _blends = []
+                for _pair_names in ITEM_SANITY_BLENDED[_name]:
+                    if any(("Pick up " + _i) in world._item_sanity_dropped_names
+                           for _i in _pair_names if _i not in ITEM_SANITY_BLENDED_HELD):
+                        continue
+                    # A sent item stands in for the half of the loop that
+                    # only exists after the game, so the two never wait on
+                    # each other.
+                    _pair = [Has(_i) if _i in ITEM_SANITY_BLENDED_HELD
+                             else CanReachLocation("Pick up " + _i)
+                             for _i in dict.fromkeys(_pair_names)]
+                    _blends.append(And(*_pair) if len(_pair) > 1 else _pair[0])
+                if _blends:
+                    _rule = or_glitched(_rule, And(
+                        _jessie, Has("Book [Blender]"),
+                        Or(*[CanReachRegion(_r) for _r in ITEM_SANITY_BLENDER_REGIONS]),
+                        Or(*_blends) if len(_blends) > 1 else _blends[0]))
             # Restricted Item Mode refuses a pickup of anything not sent yet
             # (ItemRestriction.lua), so the check needs the item as well.
             if world.options.restricted_item_mode:
