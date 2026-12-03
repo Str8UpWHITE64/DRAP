@@ -2,7 +2,7 @@ from enum import IntEnum
 from typing import NamedTuple
 from BaseClasses import Item
 from Options import OptionError
-from .shared_data import ITEM_SANITY
+from .shared_data import ITEM_SANITY, SCOOPS
 
 
 class DRItemCategory(IntEnum):
@@ -584,8 +584,8 @@ item_sanity_item_names = frozenset(
 # mode, not only Restricted -- except the Queen, see item_sanity_items_needed.
 item_sanity_required_items = frozenset(
     _n for _e in ITEM_SANITY for _n in _e.get("requires_items", ()))
-# Pickups only the Overtime soldiers (or other Overtime sources) can give: the
-# check exists on the Ending S goal alone, and holds only filler under
+# Pickups only Overtime gives outside a Blender: without Blender Item Logic
+# the check exists on the Ending S goal alone, and holds only filler under
 # Overtime Checks Filler. Item names, without "Pick up ".
 item_sanity_overtime_only = frozenset(
     _e["location_name"][len(_PICK_UP):] for _e in ITEM_SANITY
@@ -608,6 +608,106 @@ def item_sanity_items_needed(options) -> frozenset:
     if options.scoop_sanity.value or options.restricted_item_mode.value:
         return item_sanity_required_items
     return item_sanity_required_items - {"Queen"}
+
+
+# What the Blender makes from two items (Om222Setting_UD), for the outputs
+# that have a pickup check. Any pair works, in either order. Every Blender
+# stands in one of the areas below. A 1-tuple means two of the same. The
+# Laser Sword and the Real Mega Buster are a loop: each needs the other, so
+# the half that only exists after the game must be a sent item. The juices
+# list a few pairs of foods each, out of the game's full table.
+ITEM_SANITY_BLENDED = {
+    "Pick up Ceremonial Sword": [("Cleaver", "Katana"), ("Bass Guitar", "Katana"),
+                                 ("Hunting Knife", "Sword"), ("Electric Guitar", "Sword")],
+    "Pick up Machete": [("Katana", "Hunting Knife"), ("Katana", "Nightstick"),
+                        ("Cleaver", "Nightstick"), ("Hunting Knife",)],
+    "Pick up Small Chainsaw": [("Chainsaw", "Dumbbell"), ("Chainsaw", "Handgun"),
+                               ("Chainsaw", "Saw Blade"), ("Chainsaw", "Katana"),
+                               ("Chainsaw", "Sword")],
+    "Pick up Laser Sword": [("Real Mega Buster", "Toy Laser Sword")],
+    "Pick up Real Mega Buster": [("Laser Sword", "Mega Buster")],
+    "Pick up Machinegun": [("Submachine Gun",)],
+    "Pick up Heavy Machinegun": [("Machinegun",), ("Mega Buster", "Machinegun")],
+    "Pick up Rocket Launcher": [("Propane Tank", "Handgun"), ("Fire Extinguisher", "Mega Buster"),
+                                ("Molotov Cocktail", "Handgun")],
+    "Pick up Meat Cleaver": [("Cleaver", "Hunting Knife"), ("Cleaver", "Frying Pan"),
+                             ("Cleaver", "Sword"), ("Cleaver",)],
+    "Pick up Weapon Cart": [("Shopping Cart", "Cleaver"), ("Shopping Cart", "Katana"),
+                            ("Shopping Cart", "Shotgun"), ("Shopping Cart", "King Salmon"),
+                            ("Shopping Cart", "Sword")],
+    "Pick up Molotov Cocktail": [("Cooking Oil", "Cardboard Box"), ("Condiment", "Bucket"),
+                                 ("Wine", "Cardboard Box"), ("Cooking Oil", "Perfume Prop")],
+    "Pick up Juice [Quickstep]": [("Zucchini", "Milk"), ("Cookies", "Milk"), ("Cabbage", "Snack")],
+    "Pick up Juice [Randomizer]": [("Orange Juice", "Cooking Oil"), ("Milk", "Cooking Oil"),
+                                   ("Snack", "Cooking Oil")],
+    "Pick up Juice [Untouchable]": [("Orange Juice", "Pie"), ("Pie", "Baguette"),
+                                    ("Baguette", "Yogurt")],
+    "Pick up Juice [Spitfire]": [("Cooking Oil", "Condiment"), ("Snack", "Baguette")],
+    "Pick up Juice [Nectar]": [("Orange Juice", "Condiment"), ("Zucchini", "Yogurt")],
+    "Pick up Juice [Energizer]": [("Cabbage", "Baguette"), ("Orange Juice", "Cabbage")],
+    "Pick up Juice [Zombait]": [("Snack", "Pie"), ("Milk", "Condiment"), ("Corn", "Baguette")],
+}
+# Two foods go in without Book [Blender]; anything else needs it.
+ITEM_SANITY_BLENDED_NO_BOOK = frozenset(
+    _n for _n in ITEM_SANITY_BLENDED if _n.startswith("Pick up Juice ["))
+ITEM_SANITY_BLENDED_HELD = frozenset({"Real Mega Buster", "Laser Sword"})
+# An ingredient that is itself blended first: the Machinegun's own check is
+# Overtime-only without Blender Item Logic, so the Heavy Machinegun takes it
+# from two Submachine Guns.
+ITEM_SANITY_BLENDED_MADE = {"Machinegun": ("Submachine Gun",)}
+ITEM_SANITY_BLENDER_REGIONS = ("Paradise Plaza", "Colby's Movieland",
+                               "Al Fresca Plaza", "Food Court")
+
+# Pickups only a Blender makes (the Molotov Cocktail and the juices): the
+# check exists only with Blender Item Logic. Item names, without "Pick up ".
+item_sanity_blender_only = frozenset(
+    _e["location_name"][len(_PICK_UP):] for _e in ITEM_SANITY
+    if _e.get("blender_only") and _e["location_name"].startswith(_PICK_UP))
+
+# Pickups whose layout waits for a main scoop (the Weapon Cart lies in Seon's
+# from Girl Hunting on). A seed with no main scoops never gets there.
+_MAIN_SCOOP_EVENTS = frozenset(
+    _ev for _s in SCOOPS if _s.get("category") == "Main" for _ev in _s.get("events", ()))
+item_sanity_after_main_scoop = frozenset(
+    _e["location_name"][len(_PICK_UP):] for _e in ITEM_SANITY
+    if _e["location_name"].startswith(_PICK_UP)
+    and any(_l in _MAIN_SCOOP_EVENTS for _l in _e.get("requires_locations", ())))
+
+
+def blender_item_logic(options) -> bool:
+    """True when the Blender is in normal logic."""
+    return bool(getattr(getattr(options, "blender_item_logic", None), "value", 0))
+
+
+def item_sanity_layout_off(options, main_scoops_enabled=True) -> frozenset:
+    """Items whose place in the mall this seed never reaches: the Overtime
+    pickups on a goal without Overtime, and a layout that waits for a main
+    scoop when the seed has none. Only a Blender can make them then."""
+    off = set()
+    if item_sanity_overtime_off(options):
+        off |= item_sanity_overtime_only
+    if not main_scoops_enabled:
+        off |= item_sanity_after_main_scoop
+    return frozenset(off)
+
+
+def item_sanity_dropped_items(options, main_scoops_enabled=True) -> frozenset:
+    """Items whose "Pick up" check this seed does not have.
+
+    Exclude Overpowered Items drops the ones that wait for an overpowered
+    item. A check with no source but the Blender needs Blender Item Logic,
+    since a check cannot exist with only a glitched route.
+    """
+    dropped = set()
+    if bool(getattr(getattr(options, "exclude_overpowered_items", None), "value", 0)):
+        dropped |= item_sanity_overpowered
+    blender = blender_item_logic(options)
+    for _n in item_sanity_layout_off(options, main_scoops_enabled):
+        if not (blender and _PICK_UP + _n in ITEM_SANITY_BLENDED):
+            dropped.add(_n)
+    if not blender:
+        dropped |= item_sanity_blender_only
+    return frozenset(dropped)
 
 # DRItemCategory.WEAPON means "anything Frank can hold", not "weapon" -- the
 # frying pan, Kent's masks and Paul's fire extinguisher all sit in it. Spitter
@@ -724,7 +824,8 @@ def allocate_traps(random, traps, weights, count):
 
 
 def BuildItemPool(random, count, options, excluded_scoop_names=(),
-                  door_locks_active=False, start_key_names=()):
+                  door_locks_active=False, start_key_names=(),
+                  main_scoops_enabled=True):
     """Build the item pool for this world.
 
     excluded_scoop_names: iterable of scoop item names to omit from the pool
@@ -736,6 +837,9 @@ def BuildItemPool(random, count, options, excluded_scoop_names=(),
 
     start_key_names: keys Start With Every Door Key has precollected, left
     out so filler takes their slots.
+
+    main_scoops_enabled: False when the seed has no main scoops, which drops
+    the pickups that wait for one (item_sanity_dropped_items).
     """
     item_pool = []
     included_itemcount = 0
@@ -814,9 +918,9 @@ def BuildItemPool(random, count, options, excluded_scoop_names=(),
         remaining_count = remaining_count - 1
         included_itemcount = included_itemcount + 1
 
-    # Book [Blender] is the one thing both RPG routes need, and on any goal
-    # without Overtime it is the only route -- so one has to exist in every
-    # mode, the same reasoning as the Queen above.
+    # Book [Blender]: every Blender route needs it, in normal logic with
+    # Blender Item Logic and in glitched logic without, so one has to exist
+    # in every mode, the same reasoning as the Queen above.
     item = item_dictionary["Book [Blender]"]
     item_pool.append(item)
     remaining_count = remaining_count - 1
@@ -837,12 +941,11 @@ def BuildItemPool(random, count, options, excluded_scoop_names=(),
         and bool(options.restricted_item_mode.value))
     if _item_sanity_restricted:
         _have = {it.name for it in item_pool}
+        _dropped = item_sanity_dropped_items(options, main_scoops_enabled)
         for item_name in sorted(item_sanity_item_names):
             if item_name in _have or item_name not in item_dictionary:
                 continue
-            if _drop_overpowered and item_name in item_sanity_overpowered:
-                continue
-            if item_name in item_sanity_overtime_only and item_sanity_overtime_off(options):
+            if item_name in _dropped:
                 continue
             item_pool.append(item_dictionary[item_name])
             _have.add(item_name)

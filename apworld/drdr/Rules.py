@@ -25,7 +25,10 @@ from .shared_data import (
     SCOOP_COMPLETION_MAP, SCOOP_EVENTS, SCOOP_REGION_REQUIREMENTS,
     SCOOP_SPLIT_KEY_DOORS as SPLIT_KEY_SCOOP_DOORS,
 )
-from .Items import KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive, item_sanity_items_needed, item_sanity_overtime_only
+from .Items import (KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive, item_sanity_items_needed,
+                    item_sanity_overtime_only, item_sanity_blender_only, item_sanity_layout_off,
+                    blender_item_logic, ITEM_SANITY_BLENDED, ITEM_SANITY_BLENDED_NO_BOOK,
+                    ITEM_SANITY_BLENDED_HELD, ITEM_SANITY_BLENDED_MADE, ITEM_SANITY_BLENDER_REGIONS)
 
 
 # Level requirements for each main scoop position (0-indexed) in the shuffled order.
@@ -545,31 +548,8 @@ ITEM_SANITY_SAW_BLADE_SHELF = ("Crislip's Home Saloon",)
 # Sean's sword and the Brainwashing Tips book lie in Colby's once he is down
 # and stay there (the mod keeps their layout loading), so they are in logic in
 # Colby's after Sean and not before.
-# Weapons the Blender makes from two others (Om222Setting_UD), for the ones
-# that have a pickup check. Any pair works. Every Blender stands in one of
-# the areas below. The Laser Sword and the Real Mega Buster are a loop:
-# each needs the other, so the half that only exists after the game must be
-# a sent item.
-ITEM_SANITY_BLENDED = {
-    "Pick up Ceremonial Sword": [("Cleaver", "Katana"), ("Bass Guitar", "Katana"),
-                                 ("Hunting Knife", "Sword"), ("Electric Guitar", "Sword")],
-    "Pick up Machete": [("Katana", "Hunting Knife"), ("Katana", "Nightstick"),
-                        ("Cleaver", "Nightstick"), ("Hunting Knife",)],
-    "Pick up Small Chainsaw": [("Chainsaw", "Dumbbell"), ("Chainsaw", "Handgun"),
-                               ("Chainsaw", "Saw Blade"), ("Chainsaw", "Katana"),
-                               ("Chainsaw", "Sword")],
-    "Pick up Laser Sword": [("Real Mega Buster", "Toy Laser Sword")],
-    "Pick up Real Mega Buster": [("Laser Sword", "Mega Buster")],
-    "Pick up Machinegun": [("Submachine Gun",)],
-    "Pick up Heavy Machinegun": [("Machinegun",), ("Mega Buster", "Machinegun")],
-    "Pick up Rocket Launcher": [("Propane Tank", "Handgun"), ("Fire Extinguisher", "Mega Buster")],
-}
-ITEM_SANITY_BLENDED_HELD = frozenset({"Real Mega Buster", "Laser Sword"})
-# An ingredient that is itself blended first: the Machinegun's own check is
-# Overtime-only, so the Heavy Machinegun takes it from two Submachine Guns.
-ITEM_SANITY_BLENDED_MADE = {"Machinegun": ("Submachine Gun",)}
-ITEM_SANITY_BLENDER_REGIONS = ("Paradise Plaza", "Colby's Movieland",
-                               "Al Fresca Plaza", "Food Court")
+# The Blender's recipes (ITEM_SANITY_BLENDED and the rest) live in Items.py,
+# which also decides which pickups exist without Blender Item Logic.
 ITEM_SANITY_AFTER_SEAN = "Colby's Movieland After Sean"
 
 # Camera 2 lies in a Paradise Plaza layout that Kent's day 3 death switches
@@ -624,7 +604,14 @@ def set_rules(world) -> None:
     # to -- each site below asks this rather than looking the location up and
     # failing.
     _dropped = (world.SPITTER_EXCLUDED_LOCATIONS if world.spitter_only
-                else frozenset())
+                else frozenset()) | frozenset(world._blender_dropped_names)
+
+    # The Blender. With Blender Item Logic a blended route joins the normal
+    # rule; without it Universal Tracker still shows the route as glitched.
+    _blender = blender_item_logic(world.options)
+
+    def _blender_route(rule, blend):
+        return Or(rule, blend) if _blender else or_glitched(rule, blend)
 
     # Kent's days are Progressive Kent Scoop copies (day N needs N of them)
     # or their own items, per the Kent Scoop Order option.
@@ -967,14 +954,27 @@ def set_rules(world) -> None:
                 if world.options.car_keys and (
                         _kill_region in KILL_CAR_KEYS or _kill_region == "North Plaza"):
                     _armed = Or(_armed, _car_in(_kill_region))
-                _loose = []
                 # The Machete Cliff carries can be blended in Paradise Plaza
-                # from a Katana and a Hunting Knife instead.
+                # from a Katana and a Hunting Knife instead: normal logic with
+                # Blender Item Logic, glitched without.
+                # Restricted also has to find a Katana and a Hunting Knife in
+                # the mall: their pickup checks under ItemSanity, otherwise
+                # the areas whose layouts place them (the same lists).
                 if _kill_region == "Crislip's Home Saloon":
-                    _loose.append(And(Has("Machete"), Has("Katana"), Has("Hunting Knife"),
-                                      Has("Book [Blender]"), CanReachRegion("Paradise Plaza")))
-                if _loose:
-                    _armed = or_glitched(_armed, Or(*_loose) if len(_loose) > 1 else _loose[0])
+                    _jessie_met = CanReachLocation("Meet Jessie in the Warehouse")
+                    _found = []
+                    for _ingredient in ("Katana", "Hunting Knife"):
+                        _pick = "Pick up " + _ingredient
+                        if (getattr(world, "item_sanity", False)
+                                and _pick not in world._item_sanity_dropped_names):
+                            _found.append(CanReachLocation(_pick))
+                        else:
+                            _found.append(item_sanity_rule(ITEM_SANITY_REGIONS[_pick],
+                                                           ep_shutter, _jessie_met))
+                    _armed = _blender_route(_armed, And(
+                        _jessie_met, *_found,
+                        Has("Machete"), Has("Katana"), Has("Hunting Knife"),
+                        Has("Book [Blender]"), CanReachRegion("Paradise Plaza")))
                 _parts.append(_armed)
 
         return _parts[0] if len(_parts) == 1 else And(*_parts)
@@ -1021,8 +1021,53 @@ def set_rules(world) -> None:
         # time keys).
         _after_kent = CanReachLocation("Kill Kent on day 3")
         _items_needed = item_sanity_items_needed(world.options)
+        # Items this seed has no source for but a Blender (the check only
+        # exists then with Blender Item Logic, see item_sanity_dropped_items).
+        _blend_only = (item_sanity_blender_only
+                       | item_sanity_layout_off(world.options, world.main_scoops_enabled))
+
+        def _blend_rule(name):
+            """A weapon or juice blended from two items, or None when every
+            recipe needs a check this seed does not have."""
+            _blends = []
+            for _pair_names in ITEM_SANITY_BLENDED[name]:
+                _inputs = [_j for _i in _pair_names
+                           for _j in ITEM_SANITY_BLENDED_MADE.get(_i, (_i,))]
+                if any(("Pick up " + _i) in world._item_sanity_dropped_names
+                       for _i in _inputs if _i not in ITEM_SANITY_BLENDED_HELD):
+                    continue
+                # A sent item stands in for the half of the loop that
+                # only exists after the game, so the two never wait on
+                # each other.
+                _pair = [Has(_i) if _i in ITEM_SANITY_BLENDED_HELD
+                         else CanReachLocation("Pick up " + _i)
+                         for _i in dict.fromkeys(_inputs)]
+                # Restricted Item Mode refuses a blended ingredient that
+                # has not been sent, the same as a picked-up one.
+                if world.options.restricted_item_mode:
+                    _pair += [Has(_i) for _i in dict.fromkeys(_pair_names)
+                              if _i in ITEM_SANITY_BLENDED_MADE]
+                _blends.append(And(*_pair) if len(_pair) > 1 else _pair[0])
+            if not _blends:
+                return None
+            _parts = [_jessie]
+            if name not in ITEM_SANITY_BLENDED_NO_BOOK:
+                _parts.append(Has("Book [Blender]"))
+            _parts += [Or(*[CanReachRegion(_r) for _r in ITEM_SANITY_BLENDER_REGIONS]),
+                       Or(*_blends) if len(_blends) > 1 else _blends[0]]
+            return And(*_parts)
+
         for _name, _regions in ITEM_SANITY_REGIONS.items():
             if _name in world._item_sanity_dropped_names:
+                continue
+            if _name[len("Pick up "):] in _blend_only:
+                # Only a Blender makes it in this seed.
+                _rule = _blend_rule(_name)
+                if _rule is None:
+                    raise ValueError(f"{_name} exists with no recipe left to make it")
+                if world.options.restricted_item_mode:
+                    _rule = And(_rule, Has(_name[len("Pick up "):]))
+                world.set_rule(world.multiworld.get_location(_name, world.player), _rule)
                 continue
             _rule = (item_sanity_rule(_regions, ep_shutter, _jessie, _after_sean, _after_kent)
                      if _regions else True_())
@@ -1044,33 +1089,13 @@ def set_rules(world) -> None:
                     and (_name in ITEM_SANITY_OPENING_ANYWHERE
                          or any(r in ("Rooftop", "Entrance Plaza") for r in _regions))):
                 _rule = or_glitched(_rule, True_())
-            # Glitched: a weapon blended from two others, with no wait for the
-            # carrier or the layout that holds it.
+            # A weapon blended from two others, with no wait for the carrier
+            # or the layout that holds it: normal with Blender Item Logic,
+            # glitched without.
             if _name in ITEM_SANITY_BLENDED:
-                _blends = []
-                for _pair_names in ITEM_SANITY_BLENDED[_name]:
-                    _inputs = [_j for _i in _pair_names
-                               for _j in ITEM_SANITY_BLENDED_MADE.get(_i, (_i,))]
-                    if any(("Pick up " + _i) in world._item_sanity_dropped_names
-                           for _i in _inputs if _i not in ITEM_SANITY_BLENDED_HELD):
-                        continue
-                    # A sent item stands in for the half of the loop that
-                    # only exists after the game, so the two never wait on
-                    # each other.
-                    _pair = [Has(_i) if _i in ITEM_SANITY_BLENDED_HELD
-                             else CanReachLocation("Pick up " + _i)
-                             for _i in dict.fromkeys(_inputs)]
-                    # Restricted Item Mode refuses a blended ingredient that
-                    # has not been sent, the same as a picked-up one.
-                    if world.options.restricted_item_mode:
-                        _pair += [Has(_i) for _i in dict.fromkeys(_pair_names)
-                                  if _i in ITEM_SANITY_BLENDED_MADE]
-                    _blends.append(And(*_pair) if len(_pair) > 1 else _pair[0])
-                if _blends:
-                    _rule = or_glitched(_rule, And(
-                        _jessie, Has("Book [Blender]"),
-                        Or(*[CanReachRegion(_r) for _r in ITEM_SANITY_BLENDER_REGIONS]),
-                        Or(*_blends) if len(_blends) > 1 else _blends[0]))
+                _blend = _blend_rule(_name)
+                if _blend is not None:
+                    _rule = _blender_route(_rule, _blend)
             # Restricted Item Mode refuses a pickup of anything not sent yet
             # (ItemRestriction.lua), so the check needs the item as well.
             if world.options.restricted_item_mode:
@@ -1580,9 +1605,11 @@ def set_rules(world) -> None:
                   AtLeast(8, *[CanReachLocation(p) for p, c in photograph_psychos for _ in range(c)]))
     world.set_rule(world.multiworld.get_location("Kill 8 psychopaths", world.player),
                   AtLeast(8, *[CanReachLocation(p) for p, c in kill_psychos for _ in range(c)]))
-    # Kill 100 zombies with an RPG. The blender turns a Mega Buster and a Fire
-    # Extinguisher into one long before Overtime, which is why this is a
-    # Challenge rather than an Overtime check -- every goal can reach it.
+    # Kill 100 zombies with an RPG. The Blender turns a Mega Buster and a Fire
+    # Extinguisher, or a Propane Tank and a Handgun, into one long before
+    # Overtime. With Blender Item Logic that is a normal route on every goal;
+    # without it the launcher comes from Overtime alone, and a goal without
+    # Overtime drops the check.
     #
     # Obtaining an ingredient differs by mode: without Restricted you can pick
     # one off the floor, so being sent it OR being able to walk to it is
@@ -1606,29 +1633,28 @@ def set_rules(world) -> None:
             return And(Has(item_name), somewhere)
         return Or(Has(item_name), somewhere)
 
-    _rpg_blend = [
-        _obtainable("Mega Buster", "Colby's Movieland"),
-        _obtainable("Fire Extinguisher", *FIRE_EXTINGUISHER_AREAS),
-        Has("Book [Blender]"),
-    ]
-    # Restricted cannot pick the blender's output up either.
+    # A hundred kills need an area that holds that many: one whose 100 kill
+    # check exists even on the easy tier.
+    _rpg_kill_area = Or(*[CanReachRegion(r) for r, tiers in ZOMBIE_KILL_TIERS.items()
+                          if 100 in tiers.get("easy", [])])
+    # Every blend needs the book, a Blender (past Jessie, as for the
+    # ItemSanity blends), and under Restricted the launcher sent, since the
+    # Blender's output cannot be picked up either.
+    _rpg_common = [Has("Book [Blender]"), CanReachLocation("Meet Jessie in the Warehouse"),
+                   Or(*[CanReachRegion(r) for r in ITEM_SANITY_BLENDER_REGIONS])]
     if _restricted:
-        _rpg_blend.append(Has("Rocket Launcher"))
-    # The blend can be in hand before any zombies are, from the start of the
-    # run. A hundred kills need an area that holds that many: one whose 100
-    # kill check exists even on the easy tier.
-    _rpg_blend.append(Or(*[CanReachRegion(r) for r, tiers in ZOMBIE_KILL_TIERS.items()
-                           if 100 in tiers.get("easy", [])]))
-    _rpg_rule = And(*_rpg_blend)
-    # Glitched: the other recipe, a Propane Tank and a Handgun, both in Al
-    # Fresca Plaza and Colby's. Restricted Items still needs the Handgun and
-    # the Launcher sent.
-    _rpg_propane = [Has("Book [Blender]"),
-                    Or(CanReachRegion("Al Fresca Plaza"), CanReachRegion("Colby's Movieland"))]
+        _rpg_common.append(Has("Rocket Launcher"))
+    # A Mega Buster and a Fire Extinguisher, carried to any Blender.
+    _rpg_buster = And(_obtainable("Mega Buster", "Colby's Movieland"),
+                      _obtainable("Fire Extinguisher", *FIRE_EXTINGUISHER_AREAS),
+                      *_rpg_common, _rpg_kill_area)
+    # A Propane Tank and a Handgun, both in Al Fresca Plaza and Colby's.
+    # Restricted Items still needs the Handgun sent.
+    _rpg_propane = [Or(CanReachRegion("Al Fresca Plaza"), CanReachRegion("Colby's Movieland"))]
     if _restricted:
-        _rpg_propane += [Has("Handgun"), Has("Rocket Launcher")]
-    _rpg_propane.append(_rpg_blend[-1])
-    _rpg_rule = or_glitched(_rpg_rule, And(*_rpg_propane))
+        _rpg_propane.append(Has("Handgun"))
+    _rpg_propane = And(*_rpg_propane, *_rpg_common, _rpg_kill_area)
+    _rpg_blend = Or(_rpg_buster, _rpg_propane)
 
     if world.options.goal.value == 0:
         # Overtime is the other way to find one -- Ending S only, and naming
@@ -1636,7 +1662,11 @@ def set_rules(world) -> None:
         _rpg_ot = [CanReachLocation("Get bit!")]
         if _restricted:
             _rpg_ot.append(Has("Rocket Launcher"))
-        _rpg_rule = Or(_rpg_rule, And(*_rpg_ot))
+        _rpg_rule = _blender_route(And(*_rpg_ot), _rpg_blend)
+    else:
+        # Only reached with Blender Item Logic: without it the check is
+        # dropped (_blender_dropped_names).
+        _rpg_rule = _rpg_blend
 
     if "Kill 100 zombies with an RPG" not in _dropped:
         world.set_rule(world.multiworld.get_location("Kill 100 zombies with an RPG", world.player), _rpg_rule)
@@ -1945,7 +1975,10 @@ def set_rules(world) -> None:
                 and not world.options.special_forces_mode.value)
         }
         if getattr(world, "item_sanity", False):
-            _overtime_names |= {"Pick up " + _n for _n in item_sanity_overtime_only}
+            # With Blender Item Logic these can be blended on any goal, so
+            # they hold real items.
+            _overtime_names |= {"Pick up " + _n for _n in item_sanity_overtime_only
+                                if not (_blender and "Pick up " + _n in ITEM_SANITY_BLENDED)}
         if world.options.goal.value == 0:
             # Ending S: the Ending A check sits just before Overtime, so it
             # is filler-only too. On the Ending A goal it IS the goal.

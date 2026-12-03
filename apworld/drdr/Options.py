@@ -60,14 +60,39 @@ class ItemSanity(Toggle):
     The Real Mega Buster and Laser Sword only spawn in the Security Room once
     their item is received.
 
-    Pick up Machinegun and Pick up Rocket Launcher are Overtime checks: the
-    Special Forces carry them. They only exist when the goal includes Overtime,
-    and under Overtime Checks Filler they hold only filler. Exclude Overpowered
-    Items drops the Rocket Launcher one.
+    Pick up Machinegun, Pick up Rocket Launcher and Pick up Meat Cleaver are
+    Overtime checks: the Special Forces carry the guns, and the Meat Cleaver
+    lies in the Meat Processing Area from Overtime on. Without Blender Item
+    Logic they only exist when the goal includes Overtime, and under Overtime
+    Checks Filler they hold only filler. Exclude Overpowered Items drops the
+    Rocket Launcher one. The Weapon Cart lies in Seon's from Girl Hunting on.
 
     Cannot be combined with Spitter Only.
     """
     display_name = "ItemSanity"
+    default = False
+
+
+class BlenderItemLogic(Toggle):
+    """
+    Puts the Blender in logic. Weapon recipes need Book [Blender]; two foods
+    make a juice without it. Every Blender stands in Paradise Plaza, Colby's
+    Movieland, Al Fresca Plaza or the Food Court.
+
+    On: a weapon or juice blended from two items counts toward reaching
+    checks. With ItemSanity, Pick up Molotov Cocktail and the seven juice
+    checks are added, and Pick up Machinegun, Rocket Launcher and Meat Cleaver
+    exist on every goal (they no longer only hold filler under Overtime Checks
+    Filler).
+
+    Off: no Blender in logic. Universal Tracker still shows a check a Blender
+    can reach as glitched. Kill 100 zombies with an RPG only exists when the
+    goal includes Overtime, and the Blender-only pickups are not added.
+
+    Does not need ItemSanity. With Restricted Item Mode, blending an item that
+    has not been sent yet loses the two ingredients.
+    """
+    display_name = "Blender Item Logic"
     default = False
 
 
@@ -1104,6 +1129,7 @@ class DROption(PerGameCommonOptions):
     zombie_kill_tiers: ZombieKillTiers
     kill_sanity: KillSanity
     item_sanity: ItemSanity
+    blender_item_logic: BlenderItemLogic
     pp_bonus_locations: PpBonusLocations
     exclude_levels_above: ExcludeLevelsAbove
     exclude_rescues_above: ExcludeRescuesAbove
@@ -1155,6 +1181,7 @@ dr_option_groups = [
             ZombieKillTiers,
             KillSanity,
             ItemSanity,
+            BlenderItemLogic,
             PpBonusLocations,
             ExcludeLevelsAbove,
             ExcludeRescuesAbove,

@@ -5334,6 +5334,16 @@
     {"location_name": "Pick up Small Flower Pot", "item_numbers": [100], "regions": ["Paradise Plaza", "Wonderland Plaza"]},
     {"location_name": "Pick up Machinegun", "item_numbers": [134], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
     {"location_name": "Pick up Rocket Launcher", "item_numbers": [157], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
-    {"location_name": "Pick up Heavy Machinegun", "item_numbers": [265], "regions": [], "requires_locations": ["Kill the convicts"]}
+    {"location_name": "Pick up Heavy Machinegun", "item_numbers": [265], "regions": [], "requires_locations": ["Kill the convicts"]},
+    {"location_name": "Pick up Molotov Cocktail", "item_numbers": [190], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
+    {"location_name": "Pick up Juice [Quickstep]", "item_numbers": [302], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
+    {"location_name": "Pick up Juice [Randomizer]", "item_numbers": [303], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
+    {"location_name": "Pick up Juice [Untouchable]", "item_numbers": [304], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
+    {"location_name": "Pick up Juice [Spitfire]", "item_numbers": [305], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
+    {"location_name": "Pick up Juice [Nectar]", "item_numbers": [306], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
+    {"location_name": "Pick up Juice [Energizer]", "item_numbers": [307], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
+    {"location_name": "Pick up Juice [Zombait]", "item_numbers": [308], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
+    {"location_name": "Pick up Meat Cleaver", "item_numbers": [147], "regions": ["Meat Processing Area"], "requires_locations": ["Get bit!"], "overtime_only": true},
+    {"location_name": "Pick up Weapon Cart", "item_numbers": [166], "regions": ["Seon's Food and Stuff"], "requires_locations": ["Clean up... Register 6!"]}
   ]
 }

@@ -7,7 +7,7 @@ from Options import OptionError, item_and_loc_options
 
 from worlds.AutoWorld import World, WebWorld
 
-from .Items import DRItem, DRItemCategory, item_dictionary, key_item_names, item_descriptions, BuildItemPool, trap_weights, specialty_items, overpowered_items, progression_skills, microwave_food_items, challenge_tool_items, kill_filler_items, item_sanity_item_names, item_sanity_items_needed, item_sanity_overpowered, item_sanity_overtime_only, KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive
+from .Items import DRItem, DRItemCategory, item_dictionary, key_item_names, item_descriptions, BuildItemPool, trap_weights, specialty_items, overpowered_items, progression_skills, microwave_food_items, challenge_tool_items, kill_filler_items, item_sanity_item_names, item_sanity_items_needed, item_sanity_dropped_items, blender_item_logic, KENT_DAYS, PROGRESSIVE_KENT, kent_is_progressive
 from .Locations import kill_sanity_location_groups
 from .Locations import (DRLocation, DRLocationCategory, location_tables,
                         location_dictionary, ZOMBIE_KILL_TIERS,
@@ -371,14 +371,20 @@ class DRWorld(World):
             self.enabled_location_categories.add(DRLocationCategory.PP_BONUS)
         if self.item_sanity:
             self.enabled_location_categories.add(DRLocationCategory.ITEM_SANITY)
-        # Exclude Overpowered Items: no pickup check waits for one.
+        # Pickup checks this seed does not have: the overpowered ones under
+        # Exclude Overpowered Items, and the ones only a Blender can reach
+        # without Blender Item Logic.
         self._item_sanity_dropped_names = (
-            {"Pick up " + _n for _n in item_sanity_overpowered}
-            if self.item_sanity and self.options.exclude_overpowered_items else set())
-        # Overtime-only pickups need Ending S: any other goal drops them.
-        if self.item_sanity and self.options.goal.value != 0:
-            self._item_sanity_dropped_names |= {
-                "Pick up " + _n for _n in item_sanity_overtime_only}
+            {"Pick up " + _n for _n in item_sanity_dropped_items(
+                self.options, self.main_scoops_enabled)}
+            if self.item_sanity else set())
+        # Kill 100 zombies with an RPG: without Blender Item Logic the
+        # launcher only comes from Overtime, so a goal without it drops the
+        # check.
+        self.blender_item_logic = blender_item_logic(self.options)
+        self._blender_dropped_names = (
+            {"Kill 100 zombies with an RPG"}
+            if not self.blender_item_logic and self.options.goal.value != 0 else set())
 
         # PP-bonus entries whose requires_location predecessor isn't enabled
         # this seed (e.g. First Aid Kit needs "Clean up... Register 6!" which
@@ -846,6 +852,9 @@ class DRWorld(World):
             if self.spitter_only and location.name in SPITTER_EXCLUDED_LOCATIONS:
                 continue
 
+            if location.name in self._blender_dropped_names:
+                continue
+
             # Skip goal-only EVENT locations that aren't the active goal.
             # Covers Ending S (previously hand-coded) and Savior (new).
             if (location.name in self.GOAL_ONLY_EVENT_LOCATIONS
@@ -964,7 +973,8 @@ class DRWorld(World):
         foo = BuildItemPool(self.random, itempoolSize, self.options,
                             excluded_scoop_names=excluded_scoops,
                             door_locks_active=self.door_locks_active,
-                            start_key_names=self.start_key_names)
+                            start_key_names=self.start_key_names,
+                            main_scoops_enabled=self.main_scoops_enabled)
 
         for item in foo:
             itempool.append(self.create_item(item.name))
@@ -1021,9 +1031,8 @@ class DRWorld(World):
             # "Get 10000 PP in one photo" needs both, in every mode.
             item_classification = ItemClassification.progression
         elif name == "Book [Blender]":
-            # Both routes to "Kill 100 zombies with an RPG" go through it, and
-            # on goals without Overtime it is the only route, so state.has
-            # must see it in every mode.
+            # Every Blender route goes through it, normal or glitched, so
+            # state.has must see it in every mode.
             item_classification = ItemClassification.progression
         elif name in microwave_food_items and self.options.pp_bonus_locations:
             # Food items bypass the Seon's requirement in the microwave
@@ -1407,6 +1416,7 @@ class DRWorld(World):
                 "restricted_item_mode": restricted_item_mode_enabled,
                 "spitter_only": self.spitter_only,
                 "item_sanity": self.item_sanity,
+                "blender_item_logic": self.blender_item_logic,
                 "door_randomizer": door_randomizer_enabled,
                 "door_randomizer_mode": door_randomizer_mode,
                 "scoop_sanity": scoop_sanity_enabled,
@@ -1462,6 +1472,7 @@ class DRWorld(World):
             "restricted_item_mode": restricted_item_mode_enabled,
             "spitter_only": self.spitter_only,
             "item_sanity": self.item_sanity,
+            "blender_item_logic": self.blender_item_logic,
             "door_randomizer": door_randomizer_enabled,
             "door_randomizer_mode": door_randomizer_mode,  # For Lua: 0 = chaos, 1 = paired
             "door_redirects": self.door_redirects if door_randomizer_enabled else {},
