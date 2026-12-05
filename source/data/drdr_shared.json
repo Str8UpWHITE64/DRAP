@@ -765,7 +765,7 @@
       "item_number": 56
     },
     {
-      "name": "Potted Plant",
+      "name": "Small Fern",
       "game_id": "ITEM_NO_POTTED_PLANT",
       "item_number": 57
     },
@@ -925,12 +925,12 @@
       "item_number": 94
     },
     {
-      "name": "Potted Plant Bamboo",
+      "name": "Bamboo Plant",
       "game_id": "ITEM_NO_POTTED_PLANT_0",
       "item_number": 95
     },
     {
-      "name": "Potted Plant Tall Bush",
+      "name": "White Potted Plant",
       "game_id": "ITEM_NO_POTTED_PLANT_1",
       "item_number": 96
     },
@@ -940,17 +940,17 @@
       "item_number": 97
     },
     {
-      "name": "Potted Plant Small Fern",
+      "name": "Large Fern",
       "game_id": "ITEM_NO_POTTED_PLANT_3",
       "item_number": 98
     },
     {
-      "name": "Large Flower Pot",
+      "name": "Orange Potted Plant",
       "game_id": "ITEM_NO_POTTED_PLANT_4",
       "item_number": 99
     },
     {
-      "name": "Small Flower Pot",
+      "name": "Tall Bushy Plant",
       "game_id": "ITEM_NO_POTTED_PLANT_5",
       "item_number": 100
     },
@@ -5259,10 +5259,10 @@
     {"location_name": "Pick up Pickaxe", "item_numbers": [33], "regions": ["Entrance Plaza"]},
     {"location_name": "Pick up Pie", "item_numbers": [113], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza"]},
     {"location_name": "Pick up Plywood Panel", "item_numbers": [260], "regions": ["Colby's Movieland", "North Plaza"]},
-    {"location_name": "Pick up Large Flower Pot", "item_numbers": [99], "regions": ["Paradise Plaza", "Entrance Plaza"]},
-    {"location_name": "Pick up Potted Plant Bamboo", "item_numbers": [95], "regions": ["Entrance Plaza"]},
-    {"location_name": "Pick up Potted Plant Small Fern", "item_numbers": [98], "regions": ["Al Fresca Plaza"]},
-    {"location_name": "Pick up Potted Plant Tall Bush", "item_numbers": [96], "regions": ["North Plaza", "Food Court", "Wonderland Plaza", "Al Fresca Plaza"]},
+    {"location_name": "Pick up Orange Potted Plant", "item_numbers": [99], "regions": ["Paradise Plaza", "Entrance Plaza"]},
+    {"location_name": "Pick up Bamboo Plant", "item_numbers": [95], "regions": ["Entrance Plaza"]},
+    {"location_name": "Pick up Large Fern", "item_numbers": [98], "regions": ["Al Fresca Plaza"]},
+    {"location_name": "Pick up White Potted Plant", "item_numbers": [96], "regions": ["North Plaza", "Food Court", "Wonderland Plaza", "Al Fresca Plaza"]},
     {"location_name": "Pick up Propane Tank", "item_numbers": [77, 154], "regions": ["Rooftop", "Warehouse", "Colby's Movieland", "Leisure Park", "Crislip's Home Saloon", "Al Fresca Plaza", "Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Push Broom", "item_numbers": [8], "regions": ["Paradise Plaza", "Colby's Movieland", "Crislip's Home Saloon", "Al Fresca Plaza", "Seon's Food and Stuff", "Meat Processing Area"]},
     {"location_name": "Pick up Pylon", "item_numbers": [1], "regions": ["Colby's Movieland", "Leisure Park", "North Plaza", "Crislip's Home Saloon", "Maintenance Tunnel"]},
@@ -5330,8 +5330,8 @@
     {"location_name": "Pick up Small Chainsaw", "item_numbers": [127], "regions": [], "requires_locations": ["Kill Adam"]},
     {"location_name": "Pick up Queen", "item_numbers": [69], "regions": ["Paradise Plaza", "Colby's Movieland", "Leisure Park", "North Plaza", "Crislip's Home Saloon", "Food Court", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza", "Seon's Food and Stuff", "Maintenance Tunnel", "Warehouse"], "requires_items": ["Queen"]},
     {"location_name": "Pick up Book [Camera 2]", "item_numbers": [47], "regions": ["Paradise Plaza After Kent"]},
-    {"location_name": "Pick up Potted Plant", "item_numbers": [57], "regions": ["Paradise Plaza", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza Storefronts"]},
-    {"location_name": "Pick up Small Flower Pot", "item_numbers": [100], "regions": ["Paradise Plaza", "Wonderland Plaza"]},
+    {"location_name": "Pick up Small Fern", "item_numbers": [57], "regions": ["Paradise Plaza", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza Storefronts"]},
+    {"location_name": "Pick up Tall Bushy Plant", "item_numbers": [100], "regions": ["Paradise Plaza", "Wonderland Plaza"]},
     {"location_name": "Pick up Machinegun", "item_numbers": [134], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
     {"location_name": "Pick up Rocket Launcher", "item_numbers": [157], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
     {"location_name": "Pick up Heavy Machinegun", "item_numbers": [265], "regions": [], "requires_locations": ["Kill the convicts"]},
