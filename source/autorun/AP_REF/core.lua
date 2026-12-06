@@ -190,11 +190,12 @@ local function parse_json_msg(val)
 			color = AP_REF.HexToImguiColor(AP_REF.APOtherPlayerColor)
 		elseif text_type == "item_id" then
 			-- resolve item flags
-			if (val["flags"] & 1) > 0 then
+			local flags = tonumber(val["flags"]) or 0
+			if (flags & 1) > 0 then
 				color = AP_REF.APProgessionColor
-			elseif (val["flags"] & 2) > 0 then
+			elseif (flags & 2) > 0 then
 				color = AP_REF.APUsefulColor
-			elseif (val["flags"] & 4) > 0 then
+			elseif (flags & 4) > 0 then
 				color = AP_REF.APTrapColor
 			else
 				color = AP_REF.APFillerColor
@@ -202,19 +203,19 @@ local function parse_json_msg(val)
 			text = AP_REF.APClient:get_item_name(tonumber(val["text"]), AP_REF.APClient:get_player_game(tonumber(val["player"])))
 			color = AP_REF.HexToImguiColor(color)
 		elseif text_type == "item_name" then
-			-- resolve item flags
-			if val["flags"] & 1 then
+			-- resolve item flags (0 is truthy in Lua, so compare against 0)
+			local flags = tonumber(val["flags"]) or 0
+			if (flags & 1) > 0 then
 				color = AP_REF.APProgessionColor
-			elseif val["flags"] & 2 then
+			elseif (flags & 2) > 0 then
 				color = AP_REF.APUsefulColor
-			elseif val["flags"] & 4 then
+			elseif (flags & 4) > 0 then
 				color = AP_REF.APTrapColor
 			else
 				color = AP_REF.APFillerColor
 			end
 			color = AP_REF.HexToImguiColor(color)
 		elseif text_type == "location_id" then
-			-- TODO: become 1933 compliant once a new version of lua-AP_REF.APClientpp releases
 			text = AP_REF.APClient:get_location_name(tonumber(val["text"]), AP_REF.APClient:get_player_game(tonumber(val["player"])))
 			color = AP_REF.HexToImguiColor(AP_REF.APLocationColor)
 		elseif text_type == "location_name" then
