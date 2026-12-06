@@ -83,7 +83,7 @@ local Shared = require("DRAP/Shared")
 local safe = Shared.safe
 
 local cached_dlg = nil
--- The MessageManager the cache was built against.
+-- The address of the MessageManager the cache was built against.
 --
 -- cached_dlg used to be kept for the life of the process. Both routes below
 -- resolve against state a reload replaces -- MessageUIController hangs off
@@ -139,9 +139,12 @@ end
 -- nil). The transform-tree walk replaces it.
 local function get_dialog()
     local mm = sdk.get_managed_singleton("app.solid.gamemastering.MessageManager")
-    if mm ~= cached_mm then
+    -- Compared by address: the Lua object for the same manager can be a new
+    -- one after a garbage collection, and that is not a new manager.
+    local mm_addr = mm and mm:get_address() or nil
+    if mm_addr ~= cached_mm then
         cached_dlg = nil
-        cached_mm = mm
+        cached_mm = mm_addr
     end
     -- Path 2: MessageManager.MessageUIController. Read every time, never
     -- cached: loading another save can replace the controller while the

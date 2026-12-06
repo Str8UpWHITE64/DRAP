@@ -78,6 +78,9 @@ M.CurrentAreaIndex = nil
 -- Internal State
 ------------------------------------------------------------
 
+-- Doors this module disabled, by layout-info address. Not keyed by the
+-- object itself: a fresh Lua wrapper for the same layout info is a different
+-- table key, so a lookup by object only matched while the old wrapper lived.
 local HITDATA_PATCHES = {}
 local last_area_index = nil
 local last_level_path = nil
@@ -247,7 +250,7 @@ local function disable_hitdata(layout_info, hitdata)
     local ok_set = pcall(hitdata.set_field, hitdata, "Disabled", true)
     if not ok_set then return false end
 
-    HITDATA_PATCHES[layout_info] = { disabled = true }
+    HITDATA_PATCHES[layout_info:get_address()] = { disabled = true }
     return true
 end
 
@@ -261,7 +264,7 @@ local function enable_hitdata(layout_info, hitdata)
     local ok_set = pcall(hitdata.set_field, hitdata, "Disabled", false)
     if not ok_set then return false end
 
-    HITDATA_PATCHES[layout_info] = nil
+    HITDATA_PATCHES[layout_info:get_address()] = nil
     return true
 end
 
@@ -360,7 +363,7 @@ local function rescan_current_area_doors()
                                     else
                                         enable_hitdata(li, mHitData_val)
                                     end
-                                elseif mHitData_val and HITDATA_PATCHES[li] then
+                                elseif mHitData_val and HITDATA_PATCHES[li:get_address()] then
                                     enable_hitdata(li, mHitData_val)
                                 end
                             end

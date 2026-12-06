@@ -44,9 +44,41 @@ local known_items_loaded = false
 -- Track allowed item numbers (game item numbers the player can pick up)
 local ALLOWED_ITEM_COUNTS = {}  -- item_no -> count of how many can be picked up
 
--- Track patches we've made so we can restore them
-local GROUND_ITEM_PATCHES = {}    -- item_obj -> { original_takeable = bool }
-local DISPENSER_PATCHES = {}      -- layout_info -> { original_item_no = number }
+-- Patches made, so they can be undone. Keyed by the object's address, never
+-- by tostring(obj): that names REFramework's Lua wrapper, and every Lua GC
+-- cycle replaces the wrappers with new ones under new names. A tostring key
+-- missed after each cycle, so the table grew without end, and a grant that
+-- landed just after a cycle found no record and left the item locked.
+-- Each record keeps its item number; a record whose number no longer matches
+-- belongs to an object that was freed, and its address reused.
+local GROUND_ITEM_PATCHES = {}    -- address -> { item_no, source, seen }
+local DISPENSER_PATCHES = {}      -- address -> { item_no, seen }
+
+-- Records are dropped once their object has been missing from this many
+-- scans in a row: it was picked up, destroyed or left behind with its area.
+-- An area loads its layout infos afresh, so a dropped dispenser record never
+-- strands a dispenser at item 0.
+local PRUNE_AFTER = 1800
+local PRUNE_EVERY = 600
+local ground_scans = 0
+local dispenser_scans = 0
+
+-- Ground items are rescanned every frame: something resets mTakeable, and
+-- the scan is what puts it back. Dispensers only change when an area loads
+-- or an item arrives, and both rescan at once, so between those a slower
+-- pass is enough. Right after an area change every frame is scanned, since
+-- its layouts may still be arriving.
+local DISPENSER_EVERY = 30
+local DISPENSER_FAST_FRAMES = 90
+local dispenser_tick = 0
+local dispenser_fast = 0
+
+local function prune(patches, now)
+    if now % PRUNE_EVERY ~= 0 then return end
+    for key, patch in pairs(patches) do
+        if now - (patch.seen or 0) > PRUNE_AFTER then patches[key] = nil end
+    end
+end
 
 -- Area tracking for rescanning
 local last_area_index = nil
@@ -499,9 +531,15 @@ local function scan_item_list(items_list, source_name)
                 item_no = Shared.to_int(item_no)
             end
 
-            if item_no then
+            local item_key = item_no and item:get_address()
+            if item_key then
                 local allowed = is_item_allowed(item_no)
-                local item_key = tostring(item)
+                local patch = GROUND_ITEM_PATCHES[item_key]
+                if patch and patch.item_no ~= item_no then
+                    GROUND_ITEM_PATCHES[item_key] = nil
+                    patch = nil
+                end
+                if patch then patch.seen = ground_scans end
 
                 local item_td = item:get_type_definition()
                 if item_td then
@@ -509,7 +547,7 @@ local function scan_item_list(items_list, source_name)
 
                     if set_takeable then
                         if allowed then
-                            if GROUND_ITEM_PATCHES[item_key] then
+                            if patch then
                                 local ok = pcall(set_takeable.call, set_takeable, item, true)
                                 if ok then
                                     GROUND_ITEM_PATCHES[item_key] = nil
@@ -518,10 +556,11 @@ local function scan_item_list(items_list, source_name)
                             end
                         else
                             -- Known item we haven't received -- make it untakeable.
-                            if not GROUND_ITEM_PATCHES[item_key] then
+                            if not patch then
                                 local ok = pcall(set_takeable.call, set_takeable, item, false)
                                 if ok then
-                                    GROUND_ITEM_PATCHES[item_key] = { item_no = item_no, source = source_name }
+                                    GROUND_ITEM_PATCHES[item_key] = { item_no = item_no, source = source_name,
+                                                                      seen = ground_scans }
                                     patched_count = patched_count + 1
                                 end
                             else
@@ -551,6 +590,7 @@ local function scan_ground_items()
 
     local total_patched = 0
     local total_restored = 0
+    ground_scans = ground_scans + 1
 
     -- Scan mItemLayoutSpawnedItem (world-spawned items)
     local spawned_field = im_mgr:get_field("mItemLayoutSpawnedItem", false)
@@ -587,6 +627,8 @@ local function scan_ground_items()
             end
         end
     end
+
+    prune(GROUND_ITEM_PATCHES, ground_scans)
 end
 
 ------------------------------------------------------------
@@ -611,6 +653,7 @@ local function scan_dispenser_items()
 
     local patched_count = 0
     local restored_count = 0
+    dispenser_scans = dispenser_scans + 1
 
     for r_i, res in Shared.iter_collection(res_list) do
         if res then
@@ -645,7 +688,13 @@ local function scan_dispenser_items()
 
                                 if item_no and item_no > 0 then
                                     local allowed = is_item_allowed(item_no)
-                                    local layout_key = tostring(li)
+                                    local layout_key = li:get_address()
+                                    local patch = DISPENSER_PATCHES[layout_key]
+                                    if patch and patch.item_no ~= item_no then
+                                        DISPENSER_PATCHES[layout_key] = nil
+                                        patch = nil
+                                    end
+                                    if patch then patch.seen = dispenser_scans end
 
                                     -- Get mHitData
                                     local mHitData_val = Shared.get_field_value(li, {"mHitData", "<mHitData>k__BackingField"})
@@ -653,7 +702,7 @@ local function scan_dispenser_items()
                                     if mHitData_val then
                                         if allowed then
                                             -- Item should be available - set mItemNo to match ITEM_NO
-                                            if DISPENSER_PATCHES[layout_key] then
+                                            if patch then
                                                 local ok = pcall(mHitData_val.set_field, mHitData_val, "mItemNo", item_no)
                                                 if ok then
                                                     DISPENSER_PATCHES[layout_key] = nil
@@ -662,11 +711,19 @@ local function scan_dispenser_items()
                                             end
                                         else
                                             -- Item should NOT be available - set mItemNo to 0
-                                            if not DISPENSER_PATCHES[layout_key] then
+                                            if not patch then
                                                 local ok_set = pcall(mHitData_val.set_field, mHitData_val, "mItemNo", 0)
                                                 if ok_set then
-                                                    DISPENSER_PATCHES[layout_key] = { item_no = item_no }
+                                                    DISPENSER_PATCHES[layout_key] = { item_no = item_no, seen = dispenser_scans }
                                                     patched_count = patched_count + 1
+                                                end
+                                            else
+                                                -- A record for a reused address, or a reload
+                                                -- that put the item back: zero it again.
+                                                local cur = Shared.to_int(Shared.safe(function()
+                                                    return mHitData_val:get_field("mItemNo") end))
+                                                if cur ~= 0 then
+                                                    pcall(mHitData_val.set_field, mHitData_val, "mItemNo", 0)
                                                 end
                                             end
                                         end
@@ -681,6 +738,8 @@ local function scan_dispenser_items()
             end
         end
     end
+
+    prune(DISPENSER_PATCHES, dispenser_scans)
 end
 
 ------------------------------------------------------------
@@ -710,8 +769,7 @@ local function restore_item_list(items_list)
 
     for i, item in Shared.iter_collection(items_list) do
         if item then
-            local item_key = tostring(item)
-            if GROUND_ITEM_PATCHES[item_key] then
+            if GROUND_ITEM_PATCHES[item:get_address()] then
                 local item_td = item:get_type_definition()
                 if item_td then
                     local set_takeable = item_td:get_method("setTakeable")
@@ -781,8 +839,7 @@ local function restore_all_items()
                                 if layout_list_val then
                                     for li_i, li in Shared.iter_collection(layout_list_val) do
                                         if li then
-                                            local layout_key = tostring(li)
-                                            if DISPENSER_PATCHES[layout_key] then
+                                            if DISPENSER_PATCHES[li:get_address()] then
                                                 -- Get ITEM_NO to restore to mItemNo
                                                 local item_no = Shared.get_field_value(li, {"ITEM_NO", "<ITEM_NO>k__BackingField"})
                                                 if item_no then
@@ -932,6 +989,7 @@ function M.on_frame()
             M.reload_known_items()
             M.log("Rescanning items for new area...")
             rescan_all_items()
+            dispenser_fast = DISPENSER_FAST_FRAMES
         end
     end
 
@@ -942,7 +1000,12 @@ function M.on_frame()
 
     -- Periodic rescan to catch dynamically spawned items
     scan_ground_items()
-    scan_dispenser_items()
+    dispenser_tick = dispenser_tick + 1
+    if dispenser_fast > 0 or dispenser_tick >= DISPENSER_EVERY then
+        if dispenser_fast > 0 then dispenser_fast = dispenser_fast - 1 end
+        dispenser_tick = 0
+        scan_dispenser_items()
+    end
     sweep_inventory()
 end
 
