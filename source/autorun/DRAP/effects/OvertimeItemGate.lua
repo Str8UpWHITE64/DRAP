@@ -851,4 +851,9 @@ _G.drap_ot_gate_status = function()
         overtime_override and " (forced)" or ""))
 end
 
+--- Another slot or seed connected: what was sent belongs to the last one.
+function M.reset_world()
+    sent = {}
+end
+
 return M

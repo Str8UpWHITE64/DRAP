@@ -292,4 +292,14 @@ function M.reset()
     log("ledger reset (locations only; sections preserved)")
 end
 
+--- Detach from the current slot's file. Another slot is connecting: until
+--- init() runs for it, nothing may land in this slot's ledger.
+function M.close()
+    if not L then return end
+    save()
+    log("ledger closed: " .. tostring(FILE))
+    L = nil
+    FILE = nil
+end
+
 return M

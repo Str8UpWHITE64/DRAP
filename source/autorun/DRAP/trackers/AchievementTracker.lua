@@ -181,4 +181,9 @@ _G.drap_achievements_status = function()
     end
 end
 
+--- Another slot or seed connected: what was sent belongs to the last one.
+function M.reset_world()
+    sent = {}
+end
+
 return M

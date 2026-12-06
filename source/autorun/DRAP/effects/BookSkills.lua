@@ -473,4 +473,10 @@ _G.drap_book_grant = function(item_no)
     M.grant(item_no)
 end
 
+--- Another slot or seed connected: drop the last slot's books. reapply()
+--- grants the ones the new slot owns.
+function M.reset_world()
+    granted = {}
+end
+
 return M

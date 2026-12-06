@@ -2291,6 +2291,20 @@ function M.reset_all()
     State.reset_all()
 end
 
+--- Another slot or seed connected: forget the last one's scoops. The file
+--- name goes first, so the cleared state is not saved over the last slot's
+--- legacy file while no ledger is open. set_save_filename and load_save
+--- follow for the new slot.
+function M.reset_world()
+    save_filename = nil
+    M.reset_all()
+    -- Unlocks parked for the last slot are not the new slot's to apply.
+    pending_world_unlocks = {}
+    pending_world_reapply = false
+    pending_brad_unlocks = {}
+    pending_area_unlocks = {}
+end
+
 local NEW_GAME_FLAGS = { 263, 264 }
 
 -- Returns true/false when every flag read is CONFIRMED, nil when any read

@@ -1557,4 +1557,24 @@ function M.kill_filler_received()
 end
 
 M.AP_REF = AP_REF
+--- A different slot or seed has just connected. Its item replay and checked
+--- locations arrive before run_slot_connect loads its files, so drop the old
+--- slot's cursor and ledger now: every replayed item is queued (the drain
+--- skips the ones the new slot's cursor already covers) and acks wait for
+--- the new ledger instead of landing in the old one.
+function M.begin_slot_change()
+    -- Close the old slot's file with its own cursor, then leave no file until
+    -- run_slot_connect names the new slot's, so nothing from the new slot is
+    -- saved into the old one's.
+    save_received_items()
+    last_item_index = -1
+    pending_items = {}
+    pending_acks = {}
+    ack_storage_key = nil
+    RECEIVED_ITEMS = {}
+    RECEIVED_ITEMS_BY_NAME = {}
+    RECEIVED_ITEMS_FILE = nil
+    Ledger.close()
+end
+
 return M

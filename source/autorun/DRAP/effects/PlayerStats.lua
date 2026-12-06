@@ -622,6 +622,15 @@ function M.apply()
 end
 
 -- Reset to vanilla L1 baseline (clears all deltas + skills)
+--- Another slot or seed connected: drop the last one's skills and stat
+--- deltas. Nothing is written to the player here; the new slot's load and
+--- replay apply its own.
+function M.reset_world()
+    granted_skills = {}
+    for k, _ in pairs(stat_deltas) do stat_deltas[k] = 0 end
+    save_filename = nil
+end
+
 function M.reset_to_baseline()
     granted_skills = {}
     for k, _ in pairs(stat_deltas) do stat_deltas[k] = 0 end

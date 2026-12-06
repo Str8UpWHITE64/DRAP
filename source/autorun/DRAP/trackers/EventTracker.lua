@@ -265,10 +265,10 @@ end
 --- swallowed every repeat: Kent's day 1 finished again but ScoopUnlocker never
 --- heard, and day 2 never unlocked (RobaRising 2026-10-02). A new game starts
 --- with these flags off, so nothing replays. Older saves keep the set.
-function M.reset_sent()
+function M.reset_sent(reason)
     local n = 0
     for k in pairs(SENT_DESCRIPTIONS) do SENT_DESCRIPTIONS[k] = nil; n = n + 1 end
-    M.log(string.format("new game -- forgot %d reported location(s)", n))
+    M.log(string.format("%s -- forgot %d reported location(s)", reason or "new game", n))
 end
 
 local function maybe_fire_location(desc, source, raw_id, extra)

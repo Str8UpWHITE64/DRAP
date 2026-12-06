@@ -423,8 +423,29 @@ local function run_slot_connect(slot_data)
     local slot_key = slot .. "|" .. seed
     local slot_changed = (last_slot_key ~= slot_key)
     if last_slot_key and last_slot_key ~= slot_key then
-        AP.NpcTracker.reset_world("slot change")
-        AP.effects.SurvivorScoopCompletion.reset_world()
+        -- Each on its own, so one failure cannot stop the rest.
+        local resets = {
+            { "NpcTracker", function() AP.NpcTracker.reset_world("slot change") end },
+            { "SurvivorScoopCompletion", AP.effects.SurvivorScoopCompletion.reset_world },
+            { "ScoopUnlocker", AP.ScoopUnlocker.reset_world },
+            { "PlayerStats", AP.effects.PlayerStats.reset_world },
+            { "EndingSequence", AP.effects.EndingSequence.reset },
+            { "SaviorGoalEffects", AP.effects.SaviorGoalEffects.reset_world },
+            { "PsychoGoalEffects", AP.effects.PsychoGoalEffects.reset_world },
+            { "BookSkills", AP.effects.BookSkills.reset_world },
+            { "KillTracker", AP.KillTracker.reset_world },
+            { "ItemSanity", AP.ItemSanity.reset_world },
+            { "AchievementTracker", AP.AchievementTracker.reset_world },
+            { "EventTracker", function() AP.EventTracker.reset_sent("slot change") end },
+            { "OvertimeItemGate", AP.effects.OvertimeItemGate.reset_world },
+            -- The last slot's ScoopSanity freeze; the new slot's restore
+            -- turns it back on if it plays ScoopSanity too.
+            { "TimeGate", AP.TimeGate.disable },
+        }
+        for _, r in ipairs(resets) do
+            local ok, err = pcall(r[2])
+            if not ok then log("slot change: " .. r[1] .. " reset failed: " .. tostring(err)) end
+        end
     end
     last_slot_key = slot_key
 
@@ -857,6 +878,15 @@ end
 --- stack immediately. The restore runs from re.on_frame below.
 AP_BRIDGE.AP_REF.on_slot_connected = function(slot_data)
     if prev_on_slot_connected then pcall(prev_on_slot_connected, slot_data) end
+    -- Only bookkeeping here: the new slot's items and acks follow in the same
+    -- burst, before run_slot_connect, and must not be judged by the old slot.
+    local ok, err = pcall(function()
+        local key = Shared.clean_string(AP_BRIDGE.AP_REF.APSlot or "unknown") .. "|" .. extract_seed(slot_data)
+        if last_slot_key and last_slot_key ~= key then
+            AP_BRIDGE.begin_slot_change()
+        end
+    end)
+    if not ok then log("slot change: bridge reset failed: " .. tostring(err)) end
     pending_slot_connect = slot_data or {}
 end
 

@@ -334,4 +334,9 @@ _G.drap_savior_force_scan = function()
     M.reapply()
 end
 
+--- Another slot or seed connected: its goal has not been sent yet.
+function M.reset_world()
+    goal_sent = false
+end
+
 return M

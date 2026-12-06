@@ -195,4 +195,9 @@ _G.drap_psycho_status = function()
         table.concat(missing, ", ")))
 end
 
+--- Another slot or seed connected: its goal has not been sent yet.
+function M.reset_world()
+    goal_sent = false
+end
+
 return M

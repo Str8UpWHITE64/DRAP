@@ -862,4 +862,15 @@ _G.drap_kills = function()
     end
 end
 
+--- Another slot or seed connected: its counts, sent checks and goal start
+--- from its own ledger and DataStorage, not the last slot's. configure()
+--- loads them again.
+function M.reset_world()
+    counter = Counter.new()
+    vehicle_counts = {}
+    held = {}
+    kill_batch = {}
+    genocide_goal_sent = false
+end
+
 return M
