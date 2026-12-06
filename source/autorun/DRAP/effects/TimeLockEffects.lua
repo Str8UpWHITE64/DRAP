@@ -1,16 +1,16 @@
 -- DRAP/effects/TimeLockEffects.lua
 -- Item-effect handlers for the time-lock progression chain.
 -- Chain entries come from drdr_shared.json's `time_keys` section. Each entry
--- declares a cap constant (in AP.TimeGate.TIME_CAPS) and an unlock function
--- (on AP.TimeGate). Receiving a time key advances the chain if -- and only if --
--- every earlier key has already been received.
+-- names a cap constant (in AP.TimeGate.TIME_CAPS). Receiving a time key
+-- advances the chain if -- and only if -- every earlier key has already been
+-- received: the cap moves to the next missing key, and the last key clears it.
 
 local SharedData = require("DRAP/SharedData")
 local ItemEffects = require("DRAP/ItemEffects")
 
 local M = {}
 
--- Cached, resolved chain: { { key, cap, unlock }, ... }
+-- Cached, resolved chain: { { key, cap }, ... }
 -- Populated by register_all() after AP.TimeGate is available.
 local CHAIN = {}
 
@@ -27,22 +27,11 @@ local function build_chain()
 
     for _, entry in ipairs(SharedData.time_keys()) do
         local cap = TIME_CAPS[entry.cap_constant]
-        local unlock_fn = AP.TimeGate[entry.unlock_function]
         if cap == nil then
             log(string.format("WARNING: time_key '%s' references unknown cap_constant '%s'",
                 tostring(entry.name), tostring(entry.cap_constant)))
         end
-        if type(unlock_fn) ~= "function" then
-            log(string.format("WARNING: time_key '%s' references unknown unlock_function '%s'",
-                tostring(entry.name), tostring(entry.unlock_function)))
-        end
-        table.insert(CHAIN, {
-            key = entry.name,
-            cap = cap,
-            unlock = function()
-                if type(unlock_fn) == "function" then unlock_fn() end
-            end,
-        })
+        table.insert(CHAIN, { key = entry.name, cap = cap })
     end
 end
 
@@ -58,7 +47,6 @@ function M.reapply()
     for i, step in ipairs(CHAIN) do
         if AP.AP_BRIDGE.has_item_name(step.key) then
             if i == last_unlocked_index + 1 then
-                step.unlock()
                 last_unlocked_index = i
                 log(string.format("Time chain unlocked: %s (step %d/%d)", step.key, i, #CHAIN))
             else
@@ -71,6 +59,7 @@ function M.reapply()
     end
 
     if last_unlocked_index >= #CHAIN then
+        if AP.TimeGate.unlock_all_time then AP.TimeGate.unlock_all_time() end
         log("Time chain fully unlocked.")
         return
     end

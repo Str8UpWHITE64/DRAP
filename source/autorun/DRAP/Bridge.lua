@@ -1286,7 +1286,7 @@ end
 -- Silent: the legacy path auto-registers per-item, where duplicate display
 -- names are expected (e.g. multiple "Chair" variants). Collisions between two
 -- NEW effect modules still warn, since those use ItemEffects.register() directly.
-local SHIM_OPTS = { silent = true }
+local SHIM_OPTS = { silent = true, generic = true }
 
 function M.register_item_handler_by_name(name, fn)
     ItemEffects.register(name, {

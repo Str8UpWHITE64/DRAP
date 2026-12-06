@@ -494,28 +494,23 @@
   "time_keys": [
     {
       "name": "DAY2_06_AM",
-      "cap_constant": "DAY2_06_AM",
-      "unlock_function": "unlock_day2_6am"
+      "cap_constant": "DAY2_06_AM"
     },
     {
       "name": "DAY2_11_AM",
-      "cap_constant": "DAY2_11_AM",
-      "unlock_function": "unlock_day2_11am"
+      "cap_constant": "DAY2_11_AM"
     },
     {
       "name": "DAY3_00_AM",
-      "cap_constant": "DAY3_00_AM",
-      "unlock_function": "unlock_day3_12am"
+      "cap_constant": "DAY3_00_AM"
     },
     {
       "name": "DAY3_11_AM",
-      "cap_constant": "DAY3_11_AM",
-      "unlock_function": "unlock_day3_11am"
+      "cap_constant": "DAY3_11_AM"
     },
     {
       "name": "DAY4_12_PM",
-      "cap_constant": "DAY4_12_PM",
-      "unlock_function": "unlock_all_time"
+      "cap_constant": "DAY4_12_PM"
     }
   ],
   "items": [

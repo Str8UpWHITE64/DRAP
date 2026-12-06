@@ -21,6 +21,12 @@
 --     category = "TRAP"|"REWARD"|...,         -- optional; enables category fallback
 --   })
 --
+--   ItemEffects.register(name, entry, opts)   -- opts (optional):
+--     silent  = true  -- count an overwrite instead of warning
+--     generic = true  -- marks the generic per-item handler from the bridge
+--     replace = true  -- overwrite a generic handler without a warning; a
+--                        handler that is not generic still warns
+--
 --   ItemEffects.register_by_id(id, entry)     -- same shape, keyed by numeric id
 --
 --   ItemEffects.register_category("TRAP", {
@@ -86,13 +92,18 @@ function M.register(name, entry, opts)
         return
     end
     entry.on_replay = validate_on_replay(entry.on_replay, "register(" .. name .. ")")
-    if NAME_HANDLERS[name] and NAME_HANDLERS[name].apply and entry.apply then
-        if opts and opts.silent then
+    local existing = NAME_HANDLERS[name]
+    if existing and existing.apply and entry.apply then
+        if opts and opts.replace and existing._generic then
+            -- Intended: an effect module taking over from the generic
+            -- per-item handler.
+        elseif opts and opts.silent then
             silent_name_overwrites = silent_name_overwrites + 1
         else
             log(string.format("WARNING: overwriting existing name handler for '%s'", name))
         end
     end
+    if opts and opts.generic then entry._generic = true end
     NAME_HANDLERS[name] = entry
 end
 

@@ -177,12 +177,13 @@ function M.register_all()
         local item_no = book.item_number
         local name    = book.name
         if name and item_no then
+            -- Replaces the generic per-item handler on purpose.
             ItemEffects.register(name, {
                 on_replay = "apply",
                 apply = function(ctx)
                     M.grant(item_no)
                 end,
-            })
+            }, { replace = true })
             count = count + 1
         end
     end
