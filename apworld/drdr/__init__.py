@@ -19,7 +19,7 @@ from .Options import DROption, dr_option_groups, DRDRSettings, ScoopsanityOrder
 
 from .DoorRandomization import (
     generate_door_randomization_for_ap, AREA_NAMES, EMBEDDED_DOOR_DATA,
-    DOOR_MODE_PAIRED,
+    DOOR_MODE_PAIRED, NARRATIVE_ONLY_EDGES,
 )
 
 # Region names in the AP graph match AREA_NAMES values, so explain_path can go
@@ -670,8 +670,7 @@ class DRWorld(World):
                 # doorway is cutscene-only and the mod walks the player past
                 # it, so it is no way through. Left in, the whole mall opens
                 # with one area key and skips the Rooftop and the Warehouse.
-                if (not self.options.scoop_sanity and not redirect
-                        and {a, b} == {"Security Room", "Entrance Plaza"}):
+                if not self._door_is_walkable(door):
                     continue
                 for x, y in ((a, b), (b, a)):
                     if (x, y) in seen:
@@ -1154,6 +1153,16 @@ class DRWorld(World):
         super().set_rule(spot, Rules.camera_gate(self, spot, rule))
 
 
+    def _door_is_walkable(self, door) -> bool:
+        """False for the Security Room <-> Entrance Plaza doors without
+        ScoopSanity. Only ScoopSanity opens them after Jessie; otherwise they
+        are cutscene-only, so neither logic nor the mod may route through them.
+        """
+        if self.options.scoop_sanity:
+            return True
+        edge = (door.get("from_area_code"), door.get("to_area_code"))
+        return edge not in NARRATIVE_ONLY_EDGES
+
     def _door_locks_area_graph(self) -> Dict[str, List[str]]:
         """{scene_code: [scene_code, ...]} of where the doors actually lead.
 
@@ -1174,6 +1183,8 @@ class DRWorld(World):
                     graph[a].discard(b)
 
         for door_id, door in EMBEDDED_DOOR_DATA.items():
+            if not self._door_is_walkable(door):
+                continue
             src = door.get("from_area_code")
             redirect = self.door_redirects.get(door_id)
             dst = (redirect or {}).get("target_area") or door.get("to_area_code")
