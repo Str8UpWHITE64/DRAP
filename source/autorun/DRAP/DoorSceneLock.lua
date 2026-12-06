@@ -136,7 +136,10 @@ local function effective_destination(level_path, jump_name, hit_data)
 end
 
 local function current_area_graph()
-    if shuffled_area_graph and next(shuffled_area_graph) then
+    -- While redirects are suppressed (Hideout) every door leads to its vanilla target.
+    local DR = AP and AP.DoorRandomizer
+    local suppressed = DR and DR.is_suppressed and DR.is_suppressed()
+    if shuffled_area_graph and next(shuffled_area_graph) and not suppressed then
         return shuffled_area_graph
     end
     return SharedData.area_graph()
@@ -549,7 +552,9 @@ local function real_door_edges()
     local DV = AP and AP.DoorVisualizer
     local DR = AP and AP.DoorRandomizer
     local doors = DV and DV.vanilla_doors and DV.vanilla_doors() or {}
-    local redirects = DR and DR.get_redirects and DR.get_redirects() or {}
+    -- Same rule as resolve_destination: no shuffle while redirects are off or suppressed.
+    local live = DR and DR.is_enabled and DR.is_enabled()
+    local redirects = live and DR.get_redirects and DR.get_redirects() or {}
     local edges = {}
     for door_id, d in pairs(doors) do
         local r = redirects[door_id]

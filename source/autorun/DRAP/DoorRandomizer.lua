@@ -1500,6 +1500,9 @@ function M.set_suppressed(value)
     if suppressed ~= value then
         suppressed = value
         M.log("Door redirects " .. (value and "SUPPRESSED" or "UNSUPPRESSED"))
+        -- Door Locks judges doors by where they lead, which just changed.
+        local DSL = AP and AP.DoorSceneLock
+        if DSL and DSL.request_rescan then DSL.request_rescan() end
     end
 end
 
@@ -1542,7 +1545,8 @@ function M.resolve_destination(level_path, vanilla_jump_name, hit_data_obj)
 
     local door_id = tostring(level_path) .. "|" .. tostring(vanilla_jump_name)
                     .. "|door" .. tostring(door_no)
-    local redirect = live_redirect(door_id)
+    -- Same rule as the jump hook: a suppressed door goes to its vanilla target.
+    local redirect = (randomization_enabled and not suppressed) and live_redirect(door_id) or nil
     if redirect and redirect.target_area then
         return tostring(redirect.target_area), door_id
     end
