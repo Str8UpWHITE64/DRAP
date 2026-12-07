@@ -25,6 +25,10 @@ local sync_needed = false
 local last_sync_try = 0.0
 local last_ack_pull = 0.0
 local pending_acks = {}   -- server-checked ids that arrived pre-init
+-- The ledger against the server's unchecked list, once per load: nil = not
+-- needed, otherwise the os.clock() it was armed at.
+local reconcile_armed_at = nil
+local last_reconcile_try = 0.0
 
 local RECEIVED_ITEMS = {}
 local RECEIVED_ITEMS_BY_NAME = {}
@@ -673,8 +677,28 @@ local function location_name_from_id(key)
     return name
 end
 
+-- Is the open ledger the one for the room this client is connected to?
+-- A connect to another server reports that server's checked locations
+-- before the slot-connect restore opens its ledger; written into the last
+-- seed's file they read as checks done there. True when the room's seed
+-- cannot be read, so a binding without it behaves as before.
+local function ledger_matches_room()
+    if not Ledger.is_init() then return false end
+    local client = AP_REF.APClient
+    if not client then return true end
+    local ok, seed = pcall(function() return client:get_seed() end)
+    if not ok or seed == nil then return true end
+    seed = Shared.sanitize_token(tostring(seed))
+    if seed == "" then return true end
+    return seed == Ledger.seed_token()
+end
+
 -- Apply a batch of server-checked location ids to the ledger.
 local function apply_ack_ids(ids)
+    if not ledger_matches_room() then
+        for _, id in ipairs(ids) do pending_acks[#pending_acks + 1] = id end
+        return
+    end
     local changed, imported = 0, 0
     for _, id in ipairs(ids) do
         local key = coerce_id(id)
@@ -695,12 +719,13 @@ local function apply_ack_ids(ids)
     end
 end
 
--- Server acks can arrive before the ledger init; buffer them and drain
--- from on_frame once it's ready. (Name resolution goes through the client
--- itself, so the mirror table is not a precondition.)
+-- Server acks can arrive before the ledger init, or while the ledger open is
+-- another seed's; buffer them and drain from on_frame once the right one is
+-- open. (Name resolution goes through the client itself, so the mirror table
+-- is not a precondition.)
 local function drain_pending_acks()
     if #pending_acks == 0 then return end
-    if not Ledger.is_init() then return end
+    if not ledger_matches_room() then return end
     local ids = pending_acks
     pending_acks = {}
     apply_ack_ids(ids)
@@ -708,7 +733,7 @@ end
 
 AP_REF.on_location_checked = function(locations)
     if type(locations) ~= "table" then return end
-    if not Ledger.is_init() then
+    if not ledger_matches_room() then
         for _, id in ipairs(locations) do
             table.insert(pending_acks, id)
         end
@@ -748,6 +773,7 @@ function M.load_completed_checks()
     end
 
     Ledger.init(ledger_slot, ledger_seed, legacy)
+    reconcile_armed_at = os.clock()
 
     -- Merge the pre-connect journal: checks detected before this connect
     -- belong to this slot now; the sync loop sends them.
@@ -940,7 +966,7 @@ _G.drap_bridge_get_test = function()
 end
 
 local function try_sync()
-    if not is_connected() then return end
+    if not is_connected() or not ledger_matches_room() then return end
 
     local unacked = Ledger.unacked_names()
     if #unacked == 0 then
@@ -973,10 +999,86 @@ local function try_sync()
     end
 end
 
+-- The server's unchecked location ids, from the binding's missing_locations
+-- (a property; called if a build exposes it as a method). nil when unreadable.
+local function server_missing_ids()
+    local client = AP_REF.APClient
+    if not client then return nil end
+    local function read(field)
+        local ok, v = pcall(function() return client[field] end)
+        if ok and type(v) == "function" then ok, v = pcall(v, client) end
+        if ok and type(v) == "table" then return v end
+        return nil
+    end
+    return read("missing_locations")
+end
+
+-- A ledger can hold locations this multiworld's server has never checked:
+-- one left behind by an earlier game with the same seed name and slot
+-- (Archipelago's seed name is the generator seed, so a regenerate on the
+-- same seed reuses it), or a server restored from an older save. Those
+-- entries made checks read as done and swallowed the real ones. Compare
+-- against the server's unchecked list once per load, after the names resolve.
+local RECONCILE_GIVE_UP_S = 30.0
+
+local function try_reconcile()
+    if not reconcile_armed_at then return end
+    if not is_connected() or not ledger_matches_room() then return end
+    -- The list arrives with the slot connect, before the ledger loads. A slot
+    -- with every location checked can read nil rather than an empty list;
+    -- nothing unchecked means nothing to repair, so nil settles it either way.
+    local ids = server_missing_ids()
+    if not ids then
+        reconcile_armed_at = nil
+        sync_diag("ledger reconcile: the server lists no unchecked locations -- nothing to compare")
+        return
+    end
+    local missing, unresolved = {}, 0
+    for _, id in ipairs(ids) do
+        local key = coerce_id(id)
+        local name = key and location_name_from_id(key)
+        if name then missing[name] = true else unresolved = unresolved + 1 end
+    end
+    -- Names come from the data package; give it time before settling for part.
+    if unresolved > 0 and os.clock() - reconcile_armed_at < RECONCILE_GIVE_UP_S then return end
+    reconcile_armed_at = nil
+    local dropped, unacked = Ledger.reconcile_missing(missing)
+    if unacked > 0 then sync_needed = true end
+    sync_diag(string.format(
+        "ledger reconcile: %d unchecked on the server; dropped %d entr%s only the server had reported, re-sending %d of this client's%s",
+        #ids, dropped, dropped == 1 and "y" or "ies", unacked,
+        unresolved > 0 and string.format(" (%d id(s) unresolved)", unresolved) or ""))
+end
+
+--- Has the ledger been compared with the server since it loaded? True when
+--- nothing is waiting, so offline play is never held up.
+function M.ledger_reconciled()
+    return reconcile_armed_at == nil
+end
+
+--- Who recorded this location: "server" (only the server reported it),
+--- "check" / "pre-connect" / "legacy" (this client detected it), "pending"
+--- (this session, not in a ledger yet), or nil.
+function M.check_source(loc_name)
+    if not loc_name then return nil end
+    local s = Ledger.source_of(loc_name)
+    if s then return s end
+    if PENDING_CHECKS[loc_name] then return "pending" end
+    return nil
+end
+
 -- Sync tick. Runs on its own re.on_frame below: the main loop only calls
 -- module on_frame while in-game, but connects happen at the title screen.
 local function sync_tick()
     drain_pending_acks()
+    if reconcile_armed_at and os.clock() - last_reconcile_try > 1.0 then
+        last_reconcile_try = os.clock()
+        local ok, err = pcall(try_reconcile)
+        if not ok then
+            reconcile_armed_at = nil
+            sync_diag("ledger reconcile failed: " .. tostring(err))
+        end
+    end
     if sync_needed and os.clock() - last_sync_try > 2.0 then
         last_sync_try = os.clock()
         pcall(try_sync)
@@ -1570,6 +1672,7 @@ function M.begin_slot_change()
     last_item_index = -1
     pending_items = {}
     pending_acks = {}
+    reconcile_armed_at = nil
     ack_storage_key = nil
     RECEIVED_ITEMS = {}
     RECEIVED_ITEMS_BY_NAME = {}

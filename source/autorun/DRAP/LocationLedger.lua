@@ -35,7 +35,8 @@ local log = Shared.create_logger("LocationLedger")
 local SCHEMA_VERSION = 2   -- v2: added "sections"; v1 files load unchanged
 
 local FILE = nil
-local L = nil          -- the document, nil until init()
+local SEED = nil       -- the seed token the file is named by
+local L = nil         -- the document, nil until init()
 local dirty = false
 
 ------------------------------------------------------------
@@ -93,6 +94,7 @@ function M.init(slot, seed, legacy_names)
     local safe_seed = Shared.sanitize_token(seed or "unknown")
     FILE = string.format("./AP_DRDR_Items/AP_DRDR_ledger_%s_%s.json",
         safe_slot, safe_seed)
+    SEED = safe_seed
 
     local data = load_best(FILE)
     if data then
@@ -130,6 +132,11 @@ end
 
 function M.is_init()
     return L ~= nil
+end
+
+--- The seed this ledger file belongs to (as its file name has it), or nil.
+function M.seed_token()
+    return L and SEED or nil
 end
 
 --- Records a locally-detected check. Persists immediately when new.
@@ -224,6 +231,42 @@ function M.mark_acked(name)
     return false
 end
 
+--- Where an entry came from ("check", "pre-connect", "legacy", "server"),
+--- or nil when the ledger does not have it.
+function M.source_of(name)
+    local entry = L and L.locations[name]
+    return entry and entry.source or nil
+end
+
+--- Bring the ledger in line with the server's list of locations it has NOT
+--- checked. The server never un-checks a location, so an entry on that list
+--- is not this multiworld's: a ledger left behind by an earlier game that
+--- had the same seed name and slot, or a server restored from an older save.
+---   * An entry only the server told us about is dropped: the server is the
+---     authority for what it said, and it no longer says it.
+---   * An entry this client detected stays, but loses its ack, so the sync
+---     loop sends it again.
+--- Persists once if anything changed.
+--- @param missing table location name -> true, the server's unchecked list
+--- @return number dropped, number unacked
+function M.reconcile_missing(missing)
+    if not L or type(missing) ~= "table" then return 0, 0 end
+    local dropped, unacked = 0, 0
+    for name, entry in pairs(L.locations) do
+        if missing[name] then
+            if entry.source == "server" then
+                L.locations[name] = nil
+                dropped = dropped + 1
+            elseif entry.acked then
+                entry.acked = false
+                unacked = unacked + 1
+            end
+        end
+    end
+    if dropped + unacked > 0 then save() end
+    return dropped, unacked
+end
+
 --- Persists pending batched changes (ack marks).
 function M.flush()
     if dirty then save() end
@@ -300,6 +343,7 @@ function M.close()
     log("ledger closed: " .. tostring(FILE))
     L = nil
     FILE = nil
+    SEED = nil
 end
 
 return M

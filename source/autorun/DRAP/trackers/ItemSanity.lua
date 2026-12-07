@@ -31,6 +31,19 @@ local sent = {}             -- location name -> true, sent this session
 local installed = false
 local install_tries = 0
 local stats = { picks = 0, picks_refused = 0, sent = 0, repeats = 0, unlisted = 0 }
+local refusals = {}         -- {item number, why} from the hooks, logged on the frame
+local hold_since = nil      -- os.clock() the queue started waiting for the ledger check
+local HOLD_MAX_S = 60.0
+local said = {}             -- "why:item" -> true, so each silent outcome logs once per item type
+
+--- One line per item type and reason, so a log shows why a pickup sent
+--- nothing without repeating it on every grab.
+local function say_once(why, item_no, text)
+    local key = why .. ":" .. tostring(item_no)
+    if said[key] then return end
+    said[key] = true
+    M.log(text)
+end
 
 ------------------------------------------------------------
 -- The list
@@ -121,6 +134,7 @@ local function install_hooks()
             if pick_no and r and r.is_enabled and r.is_enabled()
                 and r.is_allowed and not r.is_allowed(pick_no) then
                 stats.picks_refused = stats.picks_refused + 1
+                if #refusals < 32 then refusals[#refusals + 1] = { pick_no, "restricted" } end
                 pick_no = nil
             end
         end,
@@ -132,6 +146,7 @@ local function install_hooks()
                     M.on_pickup(pick_no)
                 else
                     stats.picks_refused = stats.picks_refused + 1
+                    if #refusals < 32 then refusals[#refusals + 1] = { pick_no, "refused" } end
                 end
                 pick_no = nil
             end
@@ -158,18 +173,49 @@ end
 --- @param b table|nil the bridge (check, is_check_recorded)
 --- @return number checks sent
 function M.drain(b)
-    if #queue == 0 then return 0 end
-    local q = queue
-    queue = {}
+    if #refusals > 0 then
+        local r = refusals
+        refusals = {}
+        for _, e in ipairs(r) do
+            local no, why = e[1], e[2]
+            if why == "restricted" then
+                say_once(why, no, string.format(
+                    "pickup of item %d refused by Restricted Item Mode -- no check", no))
+            else
+                say_once(why, no, string.format(
+                    "pickup of item %d refused by the game -- no check", no))
+            end
+        end
+    end
+    if #queue == 0 then hold_since = nil; return 0 end
     b = b or bridge()
     if not b then return 0 end
+    -- Until the ledger has been compared with the server, "already recorded"
+    -- can be a stale entry, so pickups wait (a minute at most).
+    if b.ledger_reconciled and not b.ledger_reconciled() then
+        hold_since = hold_since or os.clock()
+        if os.clock() - hold_since < HOLD_MAX_S then return 0 end
+    end
+    hold_since = nil
+    local q = queue
+    queue = {}
     local n = 0
     for _, no in ipairs(q) do
         local name = M.location_for(no)
         if not name then
             stats.unlisted = stats.unlisted + 1
+            say_once("unlisted", no, string.format(
+                "picked up item %d -- not an ItemSanity item, no check", no))
         elseif sent[name] or (b.is_check_recorded and b.is_check_recorded(name)) then
             stats.repeats = stats.repeats + 1
+            local how = "sent this session"
+            if not sent[name] then
+                local src = b.check_source and b.check_source(name)
+                how = (src == "server") and "recorded by the server"
+                    or ("recorded by this client" .. (src and (" (" .. src .. ")") or ""))
+            end
+            say_once("repeat", no, string.format(
+                "picked up item %d -- %s already %s, no check", no, name, how))
         else
             sent[name] = true
             stats.sent = stats.sent + 1
@@ -213,6 +259,7 @@ end
 --- Another slot or seed connected: what was sent belongs to the last one.
 function M.reset_world()
     sent = {}
+    said = {}
 end
 
 return M
