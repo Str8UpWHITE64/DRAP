@@ -250,6 +250,8 @@ class DRWorld(World):
         # Area pairs a shuffled door joins, both directions (Door Locks).
         self.door_joined_pairs = set()
         self.scoop_order = []
+        # Item-link group worlds never run generate_early, but create_item reads this.
+        self.item_sanity = False
 
     def generate_early(self):
         # ItemSanity needs something to pick up. Restricted Item Mode is fine
