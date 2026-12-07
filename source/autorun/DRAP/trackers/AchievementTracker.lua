@@ -1,14 +1,22 @@
 -- DRAP/trackers/AchievementTracker.lua
--- Turns in-game achievement pop-ups into AP location checks.
+-- Turns in-game achievement pop-ups into AP location checks, and keeps
+-- Steam achievements out of AP play.
 --
 -- ChallengeTracker polls counted SolidSave fields; achievements instead fire
 -- their own event, and SolidAchievementManager.Unlock is the one point every
 -- unlock passes through. Verified in game that it still fires when the Steam
 -- account already owns the achievement -- an account-guarded call site would
 -- have left these checks unobtainable for returning players.
+--
+-- Unlock is also the call that hands the achievement to Steam. Once a slot is
+-- connected (or Debug Mode armed the mod) the hook skips it, so an AP run
+-- earns no Steam achievements. Only Unlock itself is skipped: the game's
+-- SolidStorage.setAchievement and doSetAchievement run before it and are left
+-- alone, and the check is still queued as before.
 
 local Shared = require("DRAP/Shared")
 local Ledger = require("DRAP/LocationLedger")
+local Activation = require("DRAP/Activation")
 
 local M = Shared.create_module("AchievementTracker")
 
@@ -41,6 +49,7 @@ local ACHIEVEMENT_LOCATIONS = {
 ------------------------------------------------------------
 
 local by_value = {}          -- challenge int -> AP location name
+local enum_done = false
 local hook_installed = false
 local resolve_failed = false
 
@@ -48,6 +57,12 @@ local resolve_failed = false
 -- every photo). The hook only queues; on_frame sends each location once.
 local queued = {}            -- AP location names waiting for the next frame
 local sent = {}              -- AP location name -> true once the send succeeded
+
+-- Challenge ids whose Steam unlock was skipped, logged on the next frame
+-- (once per id: Photojournalist comes back on every photo).
+local held_back = {}
+local held_logged = {}
+local held_total = 0
 
 --- Assigned by AP_DRDR_main.lua; called with the AP location name. Returns
 --- true when the check went out, so a dropped or failed send is retried on
@@ -110,17 +125,29 @@ local function install_hook()
     end
 
     local pending = nil
+    local skipped = false
     local ok, err = pcall(sdk.hook, m,
         function(args)
             -- args[1] vmctx, args[2] this, args[3] the challenge id.
             local v = nil
             pcall(function() v = sdk.to_int64(args[3]) end)
             pending = v and tonumber(v) or nil
+            skipped = false
+            if Activation.is_active() then
+                skipped = true
+                held_back[#held_back + 1] = pending or -1
+                return sdk.PreHookResult.SKIP_ORIGINAL
+            end
         end,
         function(retval)
             local loc = pending and by_value[pending] or nil
             pending = nil
             if loc then queued[#queued + 1] = loc end
+            if skipped then
+                skipped = false
+                -- Unlock reports whether the request was made; say it was.
+                return sdk.to_ptr(1)
+            end
             return retval
         end)
 
@@ -140,6 +167,17 @@ end
 -- The achievement types aren't loaded at script load, so setup retries on
 -- frame until they are.
 local function drain_queue()
+    if #held_back > 0 then
+        local ids = held_back
+        held_back = {}
+        for _, v in ipairs(ids) do
+            held_total = held_total + 1
+            if not held_logged[v] then
+                held_logged[v] = true
+                M.log(string.format("Steam achievement held back (challenge %d): AP session", v))
+            end
+        end
+    end
     if #queued == 0 then return end
     local batch = queued
     queued = {}
@@ -162,8 +200,12 @@ end
 function M.on_frame()
     drain_queue()
     if hook_installed or resolve_failed then return end
-    if next(by_value) == nil then
-        if not resolve_enum() then return end
+    -- The hook goes in even if no challenge maps to a location: it is
+    -- also what keeps Steam achievements out of AP play.
+    if not enum_done then
+        if not sdk.find_type_definition(CHALLENGE_ENUM) then return end
+        resolve_enum()
+        enum_done = true
     end
     hook_installed = install_hook()
 end
@@ -175,7 +217,8 @@ function M.is_ready() return hook_installed end
 ------------------------------------------------------------
 
 _G.drap_achievements_status = function()
-    M.log(string.format("hook=%s", tostring(hook_installed)))
+    M.log(string.format("hook=%s steam_block=%s held_back=%d", tostring(hook_installed),
+        tostring(Activation.is_active()), held_total))
     for value, loc in pairs(by_value) do
         M.log(string.format("  challenge %d -> %s", value, loc))
     end
