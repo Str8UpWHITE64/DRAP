@@ -957,6 +957,20 @@ ZOMBIE_KILL_TIER_NAMES = ["none", "easy", "normal", "nightmare", "genocide"]
 ZOMBIE_KILL_TIERS: Dict[str, Dict[str, List[int]]] = SHARED_ZOMBIE_KILL_TIERS
 
 
+# The whole-game "Kill N zombies" milestones. Above 2000 they only exist with
+# a tier that already has checks that high: 5000 from normal up, 10000 at
+# genocide.
+KILL_MILESTONES = (1000, 2000, 5000, 10000)
+KILL_MILESTONE_CAPS = {"none": 2000, "easy": 2000, "normal": 5000,
+                       "nightmare": 5000, "genocide": 10000}
+
+
+def kill_milestone_dropped(tier: str) -> List[str]:
+    """Whole-game kill milestone names a tier leaves out."""
+    cap = KILL_MILESTONE_CAPS.get(tier, 2000)
+    return [f"Kill {n} zombies" for n in KILL_MILESTONES if n > cap]
+
+
 def zombie_kill_location_name(threshold: int, region: str) -> str:
     return f"Kill {threshold} zombies in {region}"
 

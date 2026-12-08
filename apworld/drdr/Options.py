@@ -425,6 +425,9 @@ class ZombieKillTiers(Choice):
     genocide:  2000 in main plazas and Food Court, 1000 in small stores and
                Warehouse, 10000 in Leisure Park, 27594 in the Maintenance Tunnel
                (bringing the total to 53594 kills -- the Zombie Genocider count).
+
+    The whole-game "Kill N zombies" checks follow the tier: up to 2000 at every
+    tier, 5000 from normal up, and 10000 at genocide.
     """
     display_name = "Zombie Kill Tiers"
     option_none = 0

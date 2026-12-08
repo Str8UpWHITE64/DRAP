@@ -271,6 +271,21 @@ M.on_challenge_threshold = nil
 -- Helpers
 ------------------------------------------------------------
 
+-- Highest zombie-kill milestone this seed has, from slot_data. nil keeps
+-- every target (older seeds, or no slot).
+local zombie_kill_cap = nil
+
+--- Targets above the cap are not locations in the seed, so they are neither
+--- tracked nor sent.
+function M.set_zombie_kill_cap(cap)
+    zombie_kill_cap = tonumber(cap)
+end
+
+local function target_in_seed(field_name, target)
+    return not (field_name == "zombieKill_1Play" and zombie_kill_cap
+        and target and target > zombie_kill_cap)
+end
+
 local function build_threshold_id(field_name, def, i, target)
     if def.location_ids and def.location_ids[i] then
         return def.location_ids[i]
@@ -381,7 +396,7 @@ local function handle_challenge_progress(field_name, def, state, save_obj, ss)
     if state.last_value == nil then
         state.last_value = current
         for i, target in ipairs(def.targets) do
-            if target and current >= target and not (state.reached and state.reached[i]) then
+            if target and target_in_seed(field_name, target) and current >= target and not (state.reached and state.reached[i]) then
                 fire_threshold(field_name, def, state, i, target, current, current)
             end
         end
@@ -401,7 +416,7 @@ local function handle_challenge_progress(field_name, def, state, save_obj, ss)
         end
 
         for i, target in ipairs(def.targets) do
-            if target then
+            if target and target_in_seed(field_name, target) then
                 local already = state.reached and state.reached[i]
                 if not already and current >= target and prev < target then
                     fire_threshold(field_name, def, state, i, target, prev, current)

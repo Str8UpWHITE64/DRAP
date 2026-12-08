@@ -12,6 +12,7 @@ from .Locations import kill_sanity_location_groups
 from .Locations import (DRLocation, DRLocationCategory, location_tables,
                         location_dictionary, ZOMBIE_KILL_TIERS,
                         ZOMBIE_KILL_TIER_NAMES, zombie_kill_locations,
+                        KILL_MILESTONE_CAPS, kill_milestone_dropped,
                         ZOMBIE_KILL_REGION_OF, KILL_SANITY_TOPS,
                         kill_sanity_location_name)
 from .Options import DROption, dr_option_groups, DRDRSettings, ScoopsanityOrder
@@ -342,6 +343,8 @@ class DRWorld(World):
         if self.options.restricted_item_mode:
             self.options.car_keys.value = 1
         _kill_active = set(zombie_kill_locations(self.zombie_kill_tier))
+        self._kill_milestone_dropped_names = set(
+            kill_milestone_dropped(self.zombie_kill_tier))
         self._zombie_kill_excluded_names = {
             n for n in zombie_kill_locations("genocide") if n not in _kill_active
         }
@@ -882,6 +885,8 @@ class DRWorld(World):
                     continue
                 if (location.category == DRLocationCategory.ZOMBIE_KILL
                         and location.name in self._zombie_kill_excluded_names):
+                    continue
+                if location.name in self._kill_milestone_dropped_names:
                     continue
                 if (location.category == DRLocationCategory.KILL_SANITY
                         and location.name in self._kill_sanity_excluded_names):
@@ -1513,6 +1518,7 @@ class DRWorld(World):
             "exclude_levels": exclude_levels_enabled,
             "exclude_rescues": exclude_rescues_enabled,
             "zombie_kill_tier": self.zombie_kill_tier,
+            "kill_milestone_cap": KILL_MILESTONE_CAPS.get(self.zombie_kill_tier, 2000),
             "kill_sanity": self.kill_sanity_tops,
             "zombie_kill_thresholds": zombie_kill_thresholds,
             "scoop_order": self.scoop_order if scoop_sanity_enabled else {},

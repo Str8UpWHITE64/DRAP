@@ -603,8 +603,10 @@ def set_rules(world) -> None:
     # needs something in Frank's hands, so their rules have nothing to attach
     # to -- each site below asks this rather than looking the location up and
     # failing.
-    _dropped = (world.SPITTER_EXCLUDED_LOCATIONS if world.spitter_only
-                else frozenset()) | frozenset(world._blender_dropped_names)
+    _dropped = ((world.SPITTER_EXCLUDED_LOCATIONS if world.spitter_only
+                 else frozenset())
+                | frozenset(world._blender_dropped_names)
+                | frozenset(world._kill_milestone_dropped_names))
 
     # The Blender. With Blender Item Logic a blended route joins the normal
     # rule; without it Universal Tracker still shows the route as glitched.
@@ -1495,8 +1497,10 @@ def set_rules(world) -> None:
     else:
         world.set_rule(world.multiworld.get_location("Kill 1000 zombies", world.player), CanReachRegion("Maintenance Tunnel"))
     world.set_rule(world.multiworld.get_location("Kill 2000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachLocation("Kill 1000 zombies")))
-    world.set_rule(world.multiworld.get_location("Kill 5000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 2000 zombies")))
-    world.set_rule(world.multiworld.get_location("Kill 10000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 5000 zombies"), ending_a_rule))
+    if "Kill 5000 zombies" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Kill 5000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 2000 zombies")))
+    if "Kill 10000 zombies" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Kill 10000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 5000 zombies"), ending_a_rule))
     # Glitched: the distance adds up wherever Frank walks, so getting out of
     # the Security Room and Rooftop is enough.
     world.set_rule(world.multiworld.get_location("Walk a quarter marathon", world.player), or_glitched(And(CanReachRegion("Leisure Park"), CanReachRegion("Al Fresca Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Food Court"), CanReachRegion("Paradise Plaza"), CanReachRegion("Seon's Food and Stuff"), CanReachRegion("Crislip's Home Saloon"), CanReachRegion("Colby's Movieland")), CanReachRegion("Warehouse")))

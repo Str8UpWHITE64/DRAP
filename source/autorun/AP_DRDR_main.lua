@@ -691,6 +691,8 @@ local function run_slot_connect(slot_data)
         and type(slot_data.kill_sanity) == "table"
         and slot_data.kill_sanity) or {}
     AP.KillTracker.configure(kill_thresholds, kill_caps)
+    AP.ChallengeTracker.set_zombie_kill_cap(type(slot_data) == "table"
+        and slot_data.kill_milestone_cap or nil)
     log("Zombie Kill Tiers: " .. tostring((type(slot_data) == "table"
         and slot_data.zombie_kill_tier) or "none"))
     if next(kill_caps) then
