@@ -8,11 +8,13 @@
 -- the first exit. Clearing 445 brings all three back alive, never the Humvee
 -- alone.
 --
--- Instead, on each entry with 445 on, this asks ItemManager for the item
--- layout Humvee (class uVehicleOm9a): a plain parked Vehicle_om009a_Hammer,
--- rideable, with no convicts. It is parked in the lot beside the sports car,
--- and since the area releases it on exit, it is asked for again on every
--- entry: like the other vehicles, it is back in the lot each time.
+-- Instead, on each entry with 445 on, this asks ItemManager for the vehicle
+-- the game itself makes for the player once the convicts are gone (class
+-- Em4dSP, the RespawnForPlayerPrefabKey of their parameters): the same Humvee
+-- with its mounted Heavy Machine Gun and no convicts. It is parked in the lot
+-- beside the sports car, and since the area releases it on exit, it is asked
+-- for again on every entry: like the other vehicles, it is back in the lot
+-- each time.
 --
 -- Nothing is spawned while a Humvee is already here (the convicts' own on the
 -- visit they die, or theirs again after a Convicts Respawn Trap, which clears
@@ -28,7 +30,7 @@ local safe = Shared.safe
 
 local LEISURE_PARK  = 1792      -- AreaManager.mAreaIndex of s700
 local FLAG_SPENT    = 445       -- SET_PRISONER_1DAY
-local CLASS         = "uVehicleOm9a"
+local CLASS         = "Em4dSP"
 local RIDE_HAMMER   = 4
 local SETTLE_S      = 2.0       -- after the area loads, before asking
 local FIND_S        = 12.0      -- a request must show up within this
@@ -155,7 +157,7 @@ function M.on_frame()
     if hv then
         -- Only the one asked for on this visit: one driven in was registered
         -- when it was made.
-        if visit.asked and hv.name == "Vehicle_om009a_Hammer" then register(hv.vc) end
+        if visit.asked and hv.name == "PREF_Vehicle_om009a_Hammer_Em4d_SP" then register(hv.vc) end
         if visit.asked and not visit.found then
             visit.found = true
             stats.spawned = stats.spawned + 1

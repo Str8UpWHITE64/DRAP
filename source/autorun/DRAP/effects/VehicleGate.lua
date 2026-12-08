@@ -15,6 +15,8 @@
 --                                                         share the one key
 --   4     PREF_Vehicle_om009a_Hammer_Em4d   Convicts'     Leisure Park
 --   4     Vehicle_om009a_Hammer             Convicts'     Leisure Park, after
+--                                                         they die (older builds)
+--   4     PREF_Vehicle_om009a_Hammer_Em4d_SP Convicts'    Leisure Park, after
 --                                                         they die (ConvictHumvee)
 --   4     Vehicle_om009a_Hammer_EV          Humvee        Overtime -- NOT ours
 --
@@ -57,6 +59,7 @@ local KEY_FOR_NAME = {
     ["PREF_Vehicle_om009a_Hammer_Em4d"]   = "Convict Humvee Key",
     -- The parked Humvee ConvictHumvee leaves in Leisure Park after they die.
     ["Vehicle_om009a_Hammer"]             = "Convict Humvee Key",
+    ["PREF_Vehicle_om009a_Hammer_Em4d_SP"] = "Convict Humvee Key",
     -- Vehicle_om009a_Hammer_EV, the Overtime Humvee, is deliberately absent.
 }
 
