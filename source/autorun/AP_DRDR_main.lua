@@ -57,6 +57,7 @@ AP.SceneFixups       = require("DRAP/SceneFixups")
 AP.GUI               = require("DRAP/GUI")
 AP.Notify            = require("DRAP/Notify")
 AP.MsgEvents         = require("DRAP/MsgEvents")
+AP.TitleCredits      = require("DRAP/TitleCredits")
 
 -- Debug modules (EventFlagExplorer, FlagTraceRecorder, StateProbe) live in
 -- a local dev package that is never released.
@@ -989,6 +990,9 @@ local function safe_on_frame(mod, name)
 end
 
 re.on_frame(function()
+    -- The title overlay draws before the in-game gate below.
+    safe_on_frame(AP.TitleCredits, "TitleCredits")
+
     -- Drain the deferred slot-connect FIRST, and deliberately above the
     -- isInGame gate: connecting normally happens at the title screen, so
     -- gating this would postpone the whole restore until the player loads in.
