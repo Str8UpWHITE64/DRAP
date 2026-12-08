@@ -58,7 +58,10 @@ local TRACKED_EVENT_IDS = {
     [37]  = 'Meet back at the Security Room at 11am day 3',
     [38]  = 'Beat Drivin Carlito',
     [41]  = 'Meet back at the Security Room at 5pm day 3',
-    [80]  = "Escort Isabela to Carlito's Hideout and have a chat",
+    -- Not event 80 ("Escort Isabela to Carlito's Hideout and have a chat"): it
+    -- starts in the North Plaza when the escort begins, about a minute before the
+    -- chat. Flag 2322 comes with the chat in the Hideout and ScoopUnlocker sends
+    -- the check on it.
     [43]  = "Complete Jessie's Discovery",
     [44]  = 'Meet Larry',
     [49]  = 'Head back to the Security Room at the end of day 3',
