@@ -928,6 +928,19 @@ location_tables = {
         # Appended (2026-09-11): the Costume Party achievement, counted from
         # the save's mask counter by ChallengeTracker like the strike.
         DRLocationData("Costume Party - Put novelty masks on 10 zombies", "Milk", DRLocationCategory.CHALLENGE),
+        # Appended: the second set of PP sticker milestones, 100 to 190 counting
+        # the extra stickers too, with "Photograph all PP Stickers" moving up
+        # to 200. Only with the Extra PP Stickers option.
+        DRLocationData("Photograph 100 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
+        DRLocationData("Photograph 110 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
+        DRLocationData("Photograph 120 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
+        DRLocationData("Photograph 130 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
+        DRLocationData("Photograph 140 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
+        DRLocationData("Photograph 150 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
+        DRLocationData("Photograph 160 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
+        DRLocationData("Photograph 170 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
+        DRLocationData("Photograph 180 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
+        DRLocationData("Photograph 190 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
     ]
 }
 

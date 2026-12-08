@@ -152,6 +152,14 @@ local CHALLENGES = {
         label   = "PP stickers photographed (total)",
         targets = { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 },
         location_ids = { "Photograph 10 PP Stickers", "Photograph 20 PP Stickers", "Photograph 30 PP Stickers", "Photograph 40 PP Stickers", "Photograph 50 PP Stickers", "Photograph 60 PP Stickers", "Photograph 70 PP Stickers", "Photograph 80 PP Stickers", "Photograph 90 PP Stickers", "Photograph all PP Stickers" },
+        -- With Extra PP Stickers on, the extras are added to the save's count
+        -- and the milestones run on to 200: "all" moves from 100 to 200 and the
+        -- 100 to 190 ones join.
+        extra_active = function() return AP and AP.CustomStickers and AP.CustomStickers.is_enabled() end,
+        extra_count = function() return AP.CustomStickers.collected_count() end,
+        extra_drop_last = true,
+        extra_targets = { 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200 },
+        extra_location_ids = { "Photograph 100 PP Stickers", "Photograph 110 PP Stickers", "Photograph 120 PP Stickers", "Photograph 130 PP Stickers", "Photograph 140 PP Stickers", "Photograph 150 PP Stickers", "Photograph 160 PP Stickers", "Photograph 170 PP Stickers", "Photograph 180 PP Stickers", "Photograph 190 PP Stickers", "Photograph all PP Stickers" },
     },
     NPCJoinMax = {
         label   = "Max survivors escorted at once",
@@ -271,6 +279,22 @@ M.on_challenge_threshold = nil
 -- Helpers
 ------------------------------------------------------------
 
+--- The targets and location ids in force: the extra set joins them while
+--- its option is on.
+local function targets_of(def)
+    if def.extra_targets and def.extra_active and def.extra_active() then
+        local t, ids = {}, {}
+        local n = #def.targets - (def.extra_drop_last and 1 or 0)
+        for i = 1, n do t[i] = def.targets[i]; ids[i] = def.location_ids and def.location_ids[i] end
+        for i, v in ipairs(def.extra_targets) do
+            t[#t + 1] = v
+            ids[#ids + 1] = def.extra_location_ids and def.extra_location_ids[i]
+        end
+        return t, ids
+    end
+    return def.targets, def.location_ids
+end
+
 -- Highest zombie-kill milestone this seed has, from slot_data. nil keeps
 -- every target (older seeds, or no slot).
 local zombie_kill_cap = nil
@@ -287,8 +311,9 @@ local function target_in_seed(field_name, target)
 end
 
 local function build_threshold_id(field_name, def, i, target)
-    if def.location_ids and def.location_ids[i] then
-        return def.location_ids[i]
+    local _, ids = targets_of(def)
+    if ids and ids[i] then
+        return ids[i]
     end
     return string.format("%s_%d", field_name, target)
 end
@@ -369,10 +394,12 @@ local function read_value(def, state, save_obj)
 end
 
 local function handle_challenge_progress(field_name, def, state, save_obj, ss)
-    if not def.targets or #def.targets == 0 then return end
+    local targets = targets_of(def)
+    if not targets or #targets == 0 then return end
 
     local v = read_value(def, state, save_obj)
     if v == nil then return end
+    local base_value = v
     if def.live_getter and ss then
         local ok_live, live = pcall(function() return ss:call(def.live_getter) end)
         live = ok_live and tonumber(live) or nil
@@ -391,11 +418,17 @@ local function handle_challenge_progress(field_name, def, state, save_obj, ss)
         v = v - b
     end
 
+    if def.extra_count and def.extra_active and def.extra_active() then
+        local ok_x, extra = pcall(def.extra_count)
+        if ok_x and tonumber(extra) then v = v + tonumber(extra) end
+    end
+
     local current = v
 
     if state.last_value == nil then
         state.last_value = current
-        for i, target in ipairs(def.targets) do
+        state.last_base = base_value
+        for i, target in ipairs(targets) do
             if target and target_in_seed(field_name, target) and current >= target and not (state.reached and state.reached[i]) then
                 fire_threshold(field_name, def, state, i, target, current, current)
             end
@@ -407,7 +440,9 @@ local function handle_challenge_progress(field_name, def, state, save_obj, ss)
     if current == prev then return end
 
     if current > prev then
-        if field_name == "PPPhotoCount" then
+        -- Only the game's own count: an extra sticker in that area is not
+        -- the vanilla one.
+        if field_name == "PPPhotoCount" and base_value > (state.last_base or base_value) then
             local level_path = AP and AP.DoorSceneLock and AP.DoorSceneLock.CurrentLevelPath
             local area_index = AP and AP.DoorSceneLock and AP.DoorSceneLock.CurrentAreaIndex
             if level_path == "s231" or area_index == 535 then
@@ -415,7 +450,7 @@ local function handle_challenge_progress(field_name, def, state, save_obj, ss)
             end
         end
 
-        for i, target in ipairs(def.targets) do
+        for i, target in ipairs(targets) do
             if target and target_in_seed(field_name, target) then
                 local already = state.reached and state.reached[i]
                 if not already and current >= target and prev < target then
@@ -426,6 +461,7 @@ local function handle_challenge_progress(field_name, def, state, save_obj, ss)
     end
 
     state.last_value = current
+    state.last_base = base_value
 end
 
 ------------------------------------------------------------
@@ -531,8 +567,9 @@ local function dump_challenge(field_name)
         field_name, tostring(state.field ~= nil), def.source and "source" or "save",
         cur, live, tostring(state.last_value)))
     if def.targets then
-        for i, t in ipairs(def.targets) do
-            local loc = (def.location_ids and def.location_ids[i]) or "?"
+        local ts, ids = targets_of(def)
+        for i, t in ipairs(ts) do
+            local loc = (ids and ids[i]) or "?"
             M.log(string.format("  target[%d]=%d reached=%s -> %s",
                 i, t, tostring(state.reached and state.reached[i]), loc))
         end

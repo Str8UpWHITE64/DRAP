@@ -745,6 +745,17 @@ function M.setup(on)
     M.log("Custom PP stickers: " .. (enabled and "on" or "off"))
 end
 
+function M.is_enabled() return table_on() end
+
+-- How many of the table's stickers are photographed, for the PP sticker milestones.
+function M.collected_count()
+    local n = 0
+    for _, r in ipairs(SharedData.custom_stickers and SharedData.custom_stickers() or {}) do
+        if is_collected(r) then n = n + 1 end
+    end
+    return n
+end
+
 function M.on_frame()
     if not is_on() then return end
     if next(live) ~= nil then pcall(watch_photo) end   -- a marker alone gives it no rows to match

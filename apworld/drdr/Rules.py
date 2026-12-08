@@ -300,6 +300,7 @@ CAMERA_LOCATIONS = frozenset(
     + [_loc.name for _tbl in location_tables.values() for _loc in _tbl
        if _loc.category == DRLocationCategory.CUSTOM_STICKER]
     + [f"Photograph {_n} PP Stickers" for _n in range(10, 100, 10)]
+    + [f"Photograph {_n} PP Stickers" for _n in range(100, 200, 10)]
     + [
         "Photograph all PP Stickers",
         "Photograph 10 survivors",
@@ -2030,7 +2031,7 @@ def set_rules(world) -> None:
                 "Photograph 80 PP Stickers",
                 "Photograph 90 PP Stickers",
                 "Photograph all PP Stickers",
-            }:
+            } or re.fullmatch(r"Photograph 1[0-9]0 PP Stickers", name):
                 location.progress_type = LocationProgressType.EXCLUDED
 
     
@@ -2222,13 +2223,29 @@ def set_rules(world) -> None:
     _sticker_children = [rule for count, rule in pp_sticker_group_rules
                          for _ in range(count)]
 
-    for _n, _name in [
+    # With Extra PP Stickers every extra counts too, one each, on the rule its
+    # own location got above. The second set (100 to 190, and all at 200) exists only then.
+    if world.options.extra_pp_stickers:
+        _sticker_children = _sticker_children + [
+            CanReachLocation(_loc.name)
+            for _tbl in location_tables.values() for _loc in _tbl
+            if _loc.category == DRLocationCategory.CUSTOM_STICKER
+            and _loc.name.startswith("Photograph Extra PP Sticker - ")]
+
+    _milestones = [
         (10, "Photograph 10 PP Stickers"), (20, "Photograph 20 PP Stickers"),
         (30, "Photograph 30 PP Stickers"), (40, "Photograph 40 PP Stickers"),
         (50, "Photograph 50 PP Stickers"), (60, "Photograph 60 PP Stickers"),
         (70, "Photograph 70 PP Stickers"), (80, "Photograph 80 PP Stickers"),
         (90, "Photograph 90 PP Stickers"), (100, "Photograph all PP Stickers"),
-    ]:
+    ]
+    if world.options.extra_pp_stickers:
+        # "All" means every sticker in the seed, so it moves up to 200 and 100
+        # becomes an ordinary milestone.
+        _milestones = _milestones[:-1] + [
+            (_n, f"Photograph {_n} PP Stickers") for _n in range(100, 200, 10)
+        ] + [(200, "Photograph all PP Stickers")]
+    for _n, _name in _milestones:
         world.set_rule(world.multiworld.get_location(_name, world.player),
                       AtLeast(_n, *_sticker_children))
     if not world.psycho_mode:  # dropped from Psycho seeds in create_region
