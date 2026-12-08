@@ -459,14 +459,32 @@ local function settle(n, e)
     if num(fld(om, "mMaxCount")) ~= want then pc(function() om:set_field("mMaxCount", want) end) end
 end
 
+-- The scene scan is the costly part of a tick, so it runs once per tick and every live sticker is checked against it.
+local tick_addrs = nil
+local function scene_addrs()
+    if not tick_addrs then
+        tick_addrs = {}
+        for _, c in ipairs(scene_stickers()) do
+            local a = addr(c)
+            if a then tick_addrs[a] = true end
+        end
+    end
+    return tick_addrs
+end
+
 local function alive(e)
     if not e.om or not e.go then return false end
     -- the area releases its Om objects on a change; ours must still be in the scene
-    for _, c in ipairs(scene_stickers()) do if addr(c) == addr(e.om) then return true end end
-    return false
+    local a = addr(e.om)
+    if a == nil then
+        for _, c in ipairs(scene_stickers()) do if addr(c) == nil then return true end end
+        return false
+    end
+    return scene_addrs()[a] == true
 end
 
 local function maintain()
+    tick_addrs = nil
     local am = area_mgr()
     if not am then return end
     local idx = num(fld(am, "mAreaIndex"))
