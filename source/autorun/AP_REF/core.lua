@@ -277,6 +277,10 @@ local function set_room_info_handler(callback)
 		debug_print("Room info")
 		callback()
 
+		-- What this attempt authenticates with, kept so a success saves
+		-- these values even if the fields are edited while it connects.
+		AP_REF._attempt = {host = AP_REF.APHost, slot = AP_REF.APSlot,
+			password = AP_REF.APPassword}
 		AP_REF.APClient:ConnectSlot(AP_REF.APSlot, AP_REF.APPassword, AP_REF.APItemsHandling, {"Lua-APClientPP"}, {0, 6, 3})
 	end
 	AP_REF.APClient:set_room_info_handler(room_info_handler)
@@ -381,9 +385,21 @@ function AP_REF.set_trap_link(on)
     end
 end
 
+-- The last connection the server accepted. It is what gets written as the
+-- remembered host, slot and password, so a failed or cancelled attempt never
+-- replaces it. Nil until a connect succeeds; SaveConfig is set further down.
+local last_good = nil
+local SaveConfig
+
 local function set_slot_connected_handler(callback)
 	function slot_connected_handler(slot_data)
 		Logger.info("AP_REF", "slot connected: " .. tostring(AP_REF.APSlot))
+		local a = AP_REF._attempt
+		if a then
+			last_good = {host = a.host, slot = a.slot, password = a.password}
+			SaveConfig()
+			Logger.info("AP_REF", "connection info saved")
+		end
         AP_REF.last_slot_data = slot_data
         AP_REF.damage_link_override = nil
         AP_REF.knockback_link_override = nil
@@ -747,7 +763,7 @@ local function main_menu()
 	end
 end
 
-local function SaveConfig()
+function SaveConfig()
     config = {}
     config["APCurrentPlayerColor"] = AP_REF.APCurrentPlayerColor
     config["APOtherPlayerColor"] = AP_REF.APOtherPlayerColor
@@ -759,9 +775,11 @@ local function SaveConfig()
     config["APEntranceColor"] = AP_REF.APEntranceColor
 
     -- store last connection settings so they're restored on game relaunch
-    config["APHost"] = AP_REF.APHost
-    config["APSlot"] = AP_REF.APSlot
-    config["APPassword"] = AP_REF.APPassword
+    -- Once a connect has succeeded, the typed fields are not written: a
+    -- wrong address that never connected must not replace the good one.
+    config["APHost"] = last_good and last_good.host or AP_REF.APHost
+    config["APSlot"] = last_good and last_good.slot or AP_REF.APSlot
+    config["APPassword"] = last_good and last_good.password or AP_REF.APPassword
 
     -- save redirect option
     config["APSaveRedirect"] = AP_REF.APSaveRedirect
