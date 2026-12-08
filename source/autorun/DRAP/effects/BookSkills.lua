@@ -48,7 +48,7 @@ local user_disabled = {}
 
 -- Books that start OFF when received, with the reason shown on the row.
 -- The player can still turn them on; the choice persists like any other.
---   171 Book [Firework]: with it on, the "Bowl over 5 zombies" check does
+--   171 Book [DIY Fireworks]: with it on, the "Bowl over 5 zombies" check does
 --       not register however many zombies go down (tester report, isolated
 --       by turning books off one at a time and confirmed from the same
 --       autosave with the book on and off).

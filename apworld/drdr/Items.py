@@ -77,7 +77,7 @@ _all_items = [DRItemData(row[0], row[1], row[2]) for row in [
     ("Zucchini", 31, DRItemCategory.CONSUMABLE),
     ("Juice [Energizer]", 32, DRItemCategory.CONSUMABLE),
     ("Juice [Nectar]", 33, DRItemCategory.CONSUMABLE),
-    ("Juice [Quickstep]", 34, DRItemCategory.CONSUMABLE),
+    ("Juice [Fleetfoot]", 34, DRItemCategory.CONSUMABLE),
     ("Juice [Randomizer]", 35, DRItemCategory.CONSUMABLE),
     ("Juice [Spitfire]", 36, DRItemCategory.CONSUMABLE),
     ("Juice [Untouchable]", 37, DRItemCategory.CONSUMABLE),
@@ -114,7 +114,7 @@ _all_items = [DRItemData(row[0], row[1], row[2]) for row in [
     ("Electric Guitar", 66, DRItemCategory.WEAPON),
     ("Excavator", 67, DRItemCategory.WEAPON),
     ("Fence", 68, DRItemCategory.WEAPON),
-    ("Fire Ax", 69, DRItemCategory.WEAPON),
+    ("Fire Axe", 69, DRItemCategory.WEAPON),
     ("Fire Extinguisher", 70, DRItemCategory.WEAPON),
     ("Frying Pan", 71, DRItemCategory.WEAPON),
     ("Garbage Can", 72, DRItemCategory.WEAPON),
@@ -125,7 +125,7 @@ _all_items = [DRItemData(row[0], row[1], row[2]) for row in [
     ("Handgun", 77, DRItemCategory.WEAPON),
     ("Hanger", 78, DRItemCategory.WEAPON),
     ("HDTV", 79, DRItemCategory.WEAPON),
-    ("Heavy Machinegun", 80, DRItemCategory.WEAPON),
+    ("Heavy Machine Gun", 80, DRItemCategory.WEAPON),
     ("Hedge Trimmer", 81, DRItemCategory.WEAPON),
     ("Hockey Stick", 82, DRItemCategory.WEAPON),
     ("Hunk of Meat", 83, DRItemCategory.WEAPON),
@@ -137,7 +137,7 @@ _all_items = [DRItemData(row[0], row[1], row[2]) for row in [
     ("Lead Pipe", 89, DRItemCategory.WEAPON),
     ("Lipstick Prop", 90, DRItemCategory.WEAPON),
     ("Machete", 91, DRItemCategory.WEAPON),
-    ("Machinegun", 92, DRItemCategory.WEAPON),
+    ("Machine Gun", 92, DRItemCategory.WEAPON),
     ("Mailbox", 93, DRItemCategory.WEAPON),
     ("Mailbox Post", 94, DRItemCategory.WEAPON),
     ("Mannequin Female", 95, DRItemCategory.WEAPON),
@@ -167,7 +167,7 @@ _all_items = [DRItemData(row[0], row[1], row[2]) for row in [
     ("Parasol", 119, DRItemCategory.WEAPON),
     ("Perfume Prop", 120, DRItemCategory.WEAPON),
     ("Pet Food", 121, DRItemCategory.WEAPON),
-    ("Pickaxe", 122, DRItemCategory.WEAPON),
+    ("Pick Axe", 122, DRItemCategory.WEAPON),
     ("Pie", 123, DRItemCategory.WEAPON),
     ("Plywood Panel", 124, DRItemCategory.WEAPON),
     ("Bamboo Plant", 125, DRItemCategory.WEAPON),
@@ -227,7 +227,7 @@ _all_items = [DRItemData(row[0], row[1], row[2]) for row in [
     ("Wine Cask", 169, DRItemCategory.WEAPON),
 
     # Books
-    ("Book [Blender]", 170, DRItemCategory.CONSUMABLE),
+    ("Book [Blender Manual]", 170, DRItemCategory.CONSUMABLE),
     ("Book [Brainwashing Tips]", 171, DRItemCategory.CONSUMABLE),
     ("Book [Camera 1]", 172, DRItemCategory.CONSUMABLE),
     ("Book [Camera 2]", 173, DRItemCategory.CONSUMABLE),
@@ -236,27 +236,27 @@ _all_items = [DRItemData(row[0], row[1], row[2]) for row in [
     ("Book [Cycling]", 176, DRItemCategory.CONSUMABLE),
     ("Book [Engineering]", 177, DRItemCategory.CONSUMABLE),
     ("Book [Entertainment]", 178, DRItemCategory.CONSUMABLE),
-    ("Book [Fashion]", 179, DRItemCategory.CONSUMABLE),
-    ("Book [Firearms]", 180, DRItemCategory.CONSUMABLE),
-    ("Book [Firework]", 181, DRItemCategory.CONSUMABLE),
-    ("Book [Focus]", 182, DRItemCategory.CONSUMABLE),
+    ("Book [Fashion Magazine]", 179, DRItemCategory.CONSUMABLE),
+    ("Book [Gunslinger]", 180, DRItemCategory.CONSUMABLE),
+    ("Book [DIY Fireworks]", 181, DRItemCategory.CONSUMABLE),
+    ("Book [Photo Op]", 182, DRItemCategory.CONSUMABLE),
     ("Book [Health 1]", 183, DRItemCategory.CONSUMABLE),
     ("Book [Health 2]", 184, DRItemCategory.CONSUMABLE),
     ("Book [Hobby]", 185, DRItemCategory.CONSUMABLE),
     ("Book [Horror Novel 1]", 186, DRItemCategory.CONSUMABLE),
     ("Book [Horror Novel 2]", 187, DRItemCategory.CONSUMABLE),
-    ("Book [Hypnosis]", 188, DRItemCategory.CONSUMABLE),
+    ("Book [Hypnotism Tips]", 188, DRItemCategory.CONSUMABLE),
     ("Book [Infinite Durability]", 189, DRItemCategory.CONSUMABLE),
     ("Book [Interior Design]", 190, DRItemCategory.CONSUMABLE),
     ("Book [Japanese Conversation]", 191, DRItemCategory.CONSUMABLE),
     ("Book [Lifestyle Magazine]", 192, DRItemCategory.CONSUMABLE),
-    ("Book [Martial Arts]", 193, DRItemCategory.CONSUMABLE),
-    ("Book [Monster Pitcher]", 194, DRItemCategory.CONSUMABLE),
-    ("Book [Recycle]", 195, DRItemCategory.CONSUMABLE),
+    ("Book [Martial Master]", 193, DRItemCategory.CONSUMABLE),
+    ("Book [Pitcher Almanac]", 194, DRItemCategory.CONSUMABLE),
+    ("Book [Recycling]", 195, DRItemCategory.CONSUMABLE),
     ("Book [Skateboarding]", 196, DRItemCategory.CONSUMABLE),
     ("Book [Sports]", 197, DRItemCategory.CONSUMABLE),
     ("Book [Survival]", 198, DRItemCategory.CONSUMABLE),
-    ("Book [Toy]", 199, DRItemCategory.CONSUMABLE),
+    ("Book [Toy Modding]", 199, DRItemCategory.CONSUMABLE),
     ("Book [Travel]", 200, DRItemCategory.CONSUMABLE),
     ("Book [Wartime Photography]", 201, DRItemCategory.CONSUMABLE),
     ("Book [Weekly Photo Magazine]", 202, DRItemCategory.CONSUMABLE),
@@ -568,7 +568,7 @@ specialty_items = {
     "Sledgehammer",
     "Machete",
     "Baseball Bat",
-    "Fire Ax",
+    "Fire Axe",
     "Small Chainsaw",
 }
 
@@ -626,8 +626,8 @@ ITEM_SANITY_BLENDED = {
                                ("Chainsaw", "Sword")],
     "Pick up Laser Sword": [("Real Mega Buster", "Toy Laser Sword")],
     "Pick up Real Mega Buster": [("Laser Sword", "Mega Buster")],
-    "Pick up Machinegun": [("Submachine Gun",)],
-    "Pick up Heavy Machinegun": [("Machinegun",), ("Mega Buster", "Machinegun")],
+    "Pick up Machine Gun": [("Submachine Gun",)],
+    "Pick up Heavy Machine Gun": [("Machine Gun",), ("Mega Buster", "Machine Gun")],
     "Pick up Rocket Launcher": [("Propane Tank", "Handgun"), ("Fire Extinguisher", "Mega Buster"),
                                 ("Molotov Cocktail", "Handgun")],
     "Pick up Meat Cleaver": [("Cleaver", "Hunting Knife"), ("Cleaver", "Frying Pan"),
@@ -637,7 +637,7 @@ ITEM_SANITY_BLENDED = {
                             ("Shopping Cart", "Sword")],
     "Pick up Molotov Cocktail": [("Cooking Oil", "Cardboard Box"), ("Condiment", "Bucket"),
                                  ("Wine", "Cardboard Box"), ("Cooking Oil", "Perfume Prop")],
-    "Pick up Juice [Quickstep]": [("Zucchini", "Milk"), ("Cookies", "Milk"), ("Cabbage", "Snack")],
+    "Pick up Juice [Fleetfoot]": [("Zucchini", "Milk"), ("Cookies", "Milk"), ("Cabbage", "Snack")],
     "Pick up Juice [Randomizer]": [("Orange Juice", "Cooking Oil"), ("Milk", "Cooking Oil"),
                                    ("Snack", "Cooking Oil")],
     "Pick up Juice [Untouchable]": [("Orange Juice", "Pie"), ("Pie", "Baguette"),
@@ -647,14 +647,14 @@ ITEM_SANITY_BLENDED = {
     "Pick up Juice [Energizer]": [("Cabbage", "Baguette"), ("Orange Juice", "Cabbage")],
     "Pick up Juice [Zombait]": [("Snack", "Pie"), ("Milk", "Condiment"), ("Corn", "Baguette")],
 }
-# Two foods go in without Book [Blender]; anything else needs it.
+# Two foods go in without Book [Blender Manual]; anything else needs it.
 ITEM_SANITY_BLENDED_NO_BOOK = frozenset(
     _n for _n in ITEM_SANITY_BLENDED if _n.startswith("Pick up Juice ["))
 ITEM_SANITY_BLENDED_HELD = frozenset({"Real Mega Buster", "Laser Sword"})
-# An ingredient that is itself blended first: the Machinegun's own check is
-# Overtime-only without Blender Item Logic, so the Heavy Machinegun takes it
+# An ingredient that is itself blended first: the Machine Gun's own check is
+# Overtime-only without Blender Item Logic, so the Heavy Machine Gun takes it
 # from two Submachine Guns.
-ITEM_SANITY_BLENDED_MADE = {"Machinegun": ("Submachine Gun",)}
+ITEM_SANITY_BLENDED_MADE = {"Machine Gun": ("Submachine Gun",)}
 ITEM_SANITY_BLENDER_REGIONS = ("Paradise Plaza", "Colby's Movieland",
                                "Al Fresca Plaza", "Food Court")
 
@@ -754,8 +754,8 @@ challenge_tool_items = {
     "Bowling Ball",
     "Parasol",
     "Handgun",
-    "Heavy Machinegun",
-    "Machinegun",
+    "Heavy Machine Gun",
+    "Machine Gun",
     "Submachine Gun",
     "Shotgun",
     "Sniper Rifle",
@@ -766,7 +766,7 @@ challenge_tool_items = {
 # Items still win. With it off, BuildItemPool puts one of each in the pool.
 overpowered_items = {
     "Book [Infinite Durability]",  # weapons never break
-    "Book [Martial Arts]",          # massively-boosted unarmed damage
+    "Book [Martial Master]",          # massively-boosted unarmed damage
     "Laser Sword",                  # high-damage, high-durability weapon
     "Real Mega Buster",             # high-damage ranged weapon
     "Rocket Launcher",              # one-shots almost anything
@@ -918,10 +918,10 @@ def BuildItemPool(random, count, options, excluded_scoop_names=(),
         remaining_count = remaining_count - 1
         included_itemcount = included_itemcount + 1
 
-    # Book [Blender]: every Blender route needs it, in normal logic with
+    # Book [Blender Manual]: every Blender route needs it, in normal logic with
     # Blender Item Logic and in glitched logic without, so one has to exist
     # in every mode, the same reasoning as the Queen above.
-    item = item_dictionary["Book [Blender]"]
+    item = item_dictionary["Book [Blender Manual]"]
     item_pool.append(item)
     remaining_count = remaining_count - 1
     included_itemcount = included_itemcount + 1

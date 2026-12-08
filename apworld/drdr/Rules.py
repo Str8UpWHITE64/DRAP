@@ -195,7 +195,7 @@ KILL_WEAPONS = {
     "Leisure Park":          _smg_from_elsewhere(),
     "Maintenance Tunnel":    [["Submachine Gun"]],
     "Seon's Food and Stuff": [["Hunting Knife", "Queen"]],
-    "Crislip's Home Saloon": [["Fire Ax", "Queen"],
+    "Crislip's Home Saloon": [["Fire Axe", "Queen"],
                               ["loc:Kill Cliff", "Machete"]],
     "Colby's Movieland":     [["Baseball Bat", "Queen"],
                               ["Nightstick", "Queen"]],
@@ -974,7 +974,7 @@ def set_rules(world) -> None:
                     _armed = _blender_route(_armed, And(
                         _jessie_met, *_found,
                         Has("Machete"), Has("Katana"), Has("Hunting Knife"),
-                        Has("Book [Blender]"), CanReachRegion("Paradise Plaza")))
+                        Has("Book [Blender Manual]"), CanReachRegion("Paradise Plaza")))
                 _parts.append(_armed)
 
         return _parts[0] if len(_parts) == 1 else And(*_parts)
@@ -1052,7 +1052,7 @@ def set_rules(world) -> None:
                 return None
             _parts = [_jessie]
             if name not in ITEM_SANITY_BLENDED_NO_BOOK:
-                _parts.append(Has("Book [Blender]"))
+                _parts.append(Has("Book [Blender Manual]"))
             _parts += [Or(*[CanReachRegion(_r) for _r in ITEM_SANITY_BLENDER_REGIONS]),
                        Or(*_blends) if len(_blends) > 1 else _blends[0]]
             return And(*_parts)
@@ -1647,7 +1647,7 @@ def set_rules(world) -> None:
     # Every blend needs the book, a Blender (past Jessie, as for the
     # ItemSanity blends), and under Restricted the launcher sent, since the
     # Blender's output cannot be picked up either.
-    _rpg_common = [Has("Book [Blender]"), CanReachLocation("Meet Jessie in the Warehouse"),
+    _rpg_common = [Has("Book [Blender Manual]"), CanReachLocation("Meet Jessie in the Warehouse"),
                    Or(*[CanReachRegion(r) for r in ITEM_SANITY_BLENDER_REGIONS])]
     if _restricted:
         _rpg_common.append(Has("Rocket Launcher"))
@@ -1831,7 +1831,7 @@ def set_rules(world) -> None:
                             Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza")))
         # Glitched: any zone that stocks a gun, with that gun to fire, and no
         # wait for Jessie. Restricted Items needs the gun sent as well; the
-        # rest finds one on the floor. A Machinegun blended from two SMGs is
+        # rest finds one on the floor. A Machine Gun blended from two SMGs is
         # covered by the SMG itself.
         _pistol_zones = ("Paradise Plaza", "Al Fresca Plaza", "Wonderland Plaza", "North Plaza")
         _smg_zones = SMG_AREAS
@@ -1859,7 +1859,7 @@ def set_rules(world) -> None:
                        And(_bullets_open,
                            And(CanReachRegion("North Plaza"), Or(*[Has(g) for g in (("Handgun", "Shotgun", "Sniper Rifle") if world.options.door_randomizer else ("Handgun", "Submachine Gun", "Shotgun", "Sniper Rifle"))]))
                            if world.options.restricted_item_mode
-                           else Or(CanReachRegion("North Plaza"), Or(*[Has(g) for g in ("Handgun", "Submachine Gun", "Shotgun", "Sniper Rifle", "Heavy Machinegun", "Machinegun")]))),
+                           else Or(CanReachRegion("North Plaza"), Or(*[Has(g) for g in ("Handgun", "Submachine Gun", "Shotgun", "Sniper Rifle", "Heavy Machine Gun", "Machine Gun")]))),
                        _gun_loose))
     # "Ride zombies for 50 feet" requires Zombie Ride only when that
     # skill is actually in the AP item pool. BuildItemPool adds skills

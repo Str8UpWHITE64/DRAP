@@ -179,7 +179,7 @@ local god_last_tick = 0
 -- Books that make a test run quick: unarmed damage, both camera upgrades, and
 -- weapons that never break. Looked up by name so the numbers stay in one place.
 local GOD_BOOKS = {
-    "Book [Martial Arts]",
+    "Book [Martial Master]",
     "Book [Camera 1]",
     "Book [Camera 2]",
     "Book [Infinite Durability]",

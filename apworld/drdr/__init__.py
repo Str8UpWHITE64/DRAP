@@ -1031,7 +1031,7 @@ class DRWorld(World):
         elif name in ("Book [Camera 1]", "Book [Camera 2]"):
             # "Get 10000 PP in one photo" needs both, in every mode.
             item_classification = ItemClassification.progression
-        elif name == "Book [Blender]":
+        elif name == "Book [Blender Manual]":
             # Every Blender route goes through it, normal or glitched, so
             # state.has must see it in every mode.
             item_classification = ItemClassification.progression

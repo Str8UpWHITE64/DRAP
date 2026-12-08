@@ -665,7 +665,7 @@
       "item_number": 32
     },
     {
-      "name": "Pickaxe",
+      "name": "Pick Axe",
       "game_id": "ITEM_NO_PICK_AX",
       "item_number": 33
     },
@@ -720,7 +720,7 @@
       "item_number": 48
     },
     {
-      "name": "Fire Ax",
+      "name": "Fire Axe",
       "game_id": "ITEM_NO_FIRE_AX",
       "item_number": 49
     },
@@ -1060,7 +1060,7 @@
       "item_number": 133
     },
     {
-      "name": "Machinegun",
+      "name": "Machine Gun",
       "game_id": "ITEM_NO_MACHINEGUN",
       "item_number": 134
     },
@@ -1190,52 +1190,52 @@
       "item_number": 169
     },
     {
-      "name": "Book [Toy]",
+      "name": "Book [Toy Modding]",
       "game_id": "ITEM_NO_BOOK_TOY",
       "item_number": 170
     },
     {
-      "name": "Book [Firework]",
+      "name": "Book [DIY Fireworks]",
       "game_id": "ITEM_NO_BOOK_FIREWORK",
       "item_number": 171
     },
     {
-      "name": "Book [Hypnosis]",
+      "name": "Book [Hypnotism Tips]",
       "game_id": "ITEM_NO_BOOK_HYPNOSIS",
       "item_number": 172
     },
     {
-      "name": "Book [Focus]",
+      "name": "Book [Photo Op]",
       "game_id": "ITEM_NO_BOOK_FOCUS",
       "item_number": 173
     },
     {
-      "name": "Book [Blender]",
+      "name": "Book [Blender Manual]",
       "game_id": "ITEM_NO_BOOK_BLENDER",
       "item_number": 174
     },
     {
-      "name": "Book [Monster Pitcher]",
+      "name": "Book [Pitcher Almanac]",
       "game_id": "ITEM_NO_BOOK_MONSTER_PITCHER",
       "item_number": 175
     },
     {
-      "name": "Book [Recycle]",
+      "name": "Book [Recycling]",
       "game_id": "ITEM_NO_BOOK_RECYCLE",
       "item_number": 176
     },
     {
-      "name": "Book [Martial Arts]",
+      "name": "Book [Martial Master]",
       "game_id": "ITEM_NO_BOOK_MARTIAL_ART",
       "item_number": 177
     },
     {
-      "name": "Book [Fashion]",
+      "name": "Book [Fashion Magazine]",
       "game_id": "ITEM_NO_BOOK_FASHION",
       "item_number": 178
     },
     {
-      "name": "Book [Firearms]",
+      "name": "Book [Gunslinger]",
       "game_id": "ITEM_NO_BOOK_FIREARMS",
       "item_number": 179
     },
@@ -1580,7 +1580,7 @@
       "item_number": 264
     },
     {
-      "name": "Heavy Machinegun",
+      "name": "Heavy Machine Gun",
       "game_id": "ITEM_NO_HEAVY_MACHINE_GUN_2",
       "item_number": 265
     },
@@ -1725,7 +1725,7 @@
       "item_number": 295
     },
     {
-      "name": "Juice [Quickstep]",
+      "name": "Juice [Fleetfoot]",
       "game_id": "ITEM_NO_JUICE_QUICK_STEP",
       "item_number": 302
     },
@@ -5158,26 +5158,26 @@
     {"location_name": "Pick up Book [Cycling]", "item_numbers": [287], "regions": ["Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Book [Engineering]", "item_numbers": [274], "regions": ["Paradise Plaza"]},
     {"location_name": "Pick up Book [Entertainment]", "item_numbers": [279], "regions": ["Paradise Plaza"]},
-    {"location_name": "Pick up Book [Fashion]", "item_numbers": [178], "regions": ["Al Fresca Plaza"]},
-    {"location_name": "Pick up Book [Firearms]", "item_numbers": [179], "regions": ["Food Court"]},
-    {"location_name": "Pick up Book [Firework]", "item_numbers": [171], "regions": ["North Plaza"]},
-    {"location_name": "Pick up Book [Focus]", "item_numbers": [173], "regions": ["North Plaza"]},
+    {"location_name": "Pick up Book [Fashion Magazine]", "item_numbers": [178], "regions": ["Al Fresca Plaza"]},
+    {"location_name": "Pick up Book [Gunslinger]", "item_numbers": [179], "regions": ["Food Court"]},
+    {"location_name": "Pick up Book [DIY Fireworks]", "item_numbers": [171], "regions": ["North Plaza"]},
+    {"location_name": "Pick up Book [Photo Op]", "item_numbers": [173], "regions": ["North Plaza"]},
     {"location_name": "Pick up Book [Health 1]", "item_numbers": [286], "regions": ["Wonderland Plaza"]},
     {"location_name": "Pick up Book [Health 2]", "item_numbers": [288], "regions": ["Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Book [Hobby]", "item_numbers": [193], "regions": ["Paradise Plaza"]},
     {"location_name": "Pick up Book [Horror Novel 1]", "item_numbers": [284], "regions": ["Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Book [Horror Novel 2]", "item_numbers": [289], "regions": ["Paradise Plaza"]},
-    {"location_name": "Pick up Book [Hypnosis]", "item_numbers": [172], "regions": ["Food Court"]},
+    {"location_name": "Pick up Book [Hypnotism Tips]", "item_numbers": [172], "regions": ["Food Court"]},
     {"location_name": "Pick up Book [Interior Design]", "item_numbers": [278], "regions": ["Paradise Plaza"]},
     {"location_name": "Pick up Book [Japanese Conversation]", "item_numbers": [149], "regions": ["Wonderland Plaza"]},
     {"location_name": "Pick up Book [Lifestyle Magazine]", "item_numbers": [273], "regions": ["Entrance Plaza Storefronts"]},
-    {"location_name": "Pick up Book [Martial Arts]", "item_numbers": [177], "regions": ["Al Fresca Plaza"]},
-    {"location_name": "Pick up Book [Monster Pitcher]", "item_numbers": [175], "regions": ["Wonderland Plaza"]},
-    {"location_name": "Pick up Book [Recycle]", "item_numbers": [176], "regions": ["North Plaza"]},
+    {"location_name": "Pick up Book [Martial Master]", "item_numbers": [177], "regions": ["Al Fresca Plaza"]},
+    {"location_name": "Pick up Book [Pitcher Almanac]", "item_numbers": [175], "regions": ["Wonderland Plaza"]},
+    {"location_name": "Pick up Book [Recycling]", "item_numbers": [176], "regions": ["North Plaza"]},
     {"location_name": "Pick up Book [Skateboarding]", "item_numbers": [281], "regions": ["Wonderland Plaza"]},
     {"location_name": "Pick up Book [Sports]", "item_numbers": [275], "regions": ["Paradise Plaza"]},
     {"location_name": "Pick up Book [Survival]", "item_numbers": [56], "regions": ["North Plaza"], "requires_locations": ["Kill Cliff"]},
-    {"location_name": "Pick up Book [Toy]", "item_numbers": [170], "regions": ["Wonderland Plaza"]},
+    {"location_name": "Pick up Book [Toy Modding]", "item_numbers": [170], "regions": ["Wonderland Plaza"]},
     {"location_name": "Pick up Book [Travel]", "item_numbers": [277], "regions": ["Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Book [Wartime Photography]", "item_numbers": [282], "regions": ["Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Book [Weekly Photo Magazine]", "item_numbers": [283], "regions": ["Paradise Plaza"]},
@@ -5208,7 +5208,7 @@
     {"location_name": "Pick up Electric Guitar", "item_numbers": [141, 290], "regions": ["Paradise Plaza"]},
     {"location_name": "Pick up Excavator", "item_numbers": [119], "regions": ["North Plaza", "Crislip's Home Saloon"]},
     {"location_name": "Pick up Fence", "item_numbers": [247], "regions": ["Crislip's Home Saloon", "Al Fresca Plaza"]},
-    {"location_name": "Pick up Fire Ax", "item_numbers": [49], "regions": ["Crislip's Home Saloon"]},
+    {"location_name": "Pick up Fire Axe", "item_numbers": [49], "regions": ["Crislip's Home Saloon"]},
     {"location_name": "Pick up Fire Extinguisher", "item_numbers": [46], "regions": ["Crislip's Home Saloon", "Food Court", "Wonderland Plaza", "Al Fresca Plaza", "Seon's Food and Stuff"]},
     {"location_name": "Pick up Frozen Vegetables", "item_numbers": [237], "regions": ["Seon's Food and Stuff"]},
     {"location_name": "Pick up Frying Pan", "item_numbers": [51], "regions": ["Paradise Plaza", "Food Court", "Al Fresca Plaza"]},
@@ -5251,7 +5251,7 @@
     {"location_name": "Pick up Parasol", "item_numbers": [48], "regions": ["Crislip's Home Saloon", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza"]},
     {"location_name": "Pick up Perfume Prop", "item_numbers": [269], "regions": ["Wonderland Plaza", "Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Pet Food", "item_numbers": [229], "regions": ["Seon's Food and Stuff"]},
-    {"location_name": "Pick up Pickaxe", "item_numbers": [33], "regions": ["Entrance Plaza"]},
+    {"location_name": "Pick up Pick Axe", "item_numbers": [33], "regions": ["Entrance Plaza"]},
     {"location_name": "Pick up Pie", "item_numbers": [113], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza"]},
     {"location_name": "Pick up Plywood Panel", "item_numbers": [260], "regions": ["Colby's Movieland", "North Plaza"]},
     {"location_name": "Pick up Orange Potted Plant", "item_numbers": [99], "regions": ["Paradise Plaza", "Entrance Plaza"]},
@@ -5327,11 +5327,11 @@
     {"location_name": "Pick up Book [Camera 2]", "item_numbers": [47], "regions": ["Paradise Plaza After Kent"]},
     {"location_name": "Pick up Small Fern", "item_numbers": [57], "regions": ["Paradise Plaza", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Tall Bushy Plant", "item_numbers": [100], "regions": ["Paradise Plaza", "Wonderland Plaza"]},
-    {"location_name": "Pick up Machinegun", "item_numbers": [134], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
+    {"location_name": "Pick up Machine Gun", "item_numbers": [134], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
     {"location_name": "Pick up Rocket Launcher", "item_numbers": [157], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
-    {"location_name": "Pick up Heavy Machinegun", "item_numbers": [265], "regions": [], "requires_locations": ["Kill the convicts"]},
+    {"location_name": "Pick up Heavy Machine Gun", "item_numbers": [265], "regions": [], "requires_locations": ["Kill the convicts"]},
     {"location_name": "Pick up Molotov Cocktail", "item_numbers": [190], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
-    {"location_name": "Pick up Juice [Quickstep]", "item_numbers": [302], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
+    {"location_name": "Pick up Juice [Fleetfoot]", "item_numbers": [302], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
     {"location_name": "Pick up Juice [Randomizer]", "item_numbers": [303], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
     {"location_name": "Pick up Juice [Untouchable]", "item_numbers": [304], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
     {"location_name": "Pick up Juice [Spitfire]", "item_numbers": [305], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},

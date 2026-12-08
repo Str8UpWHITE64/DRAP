@@ -60,7 +60,7 @@ class ItemSanity(Toggle):
     The Real Mega Buster and Laser Sword only spawn in the Security Room once
     their item is received.
 
-    Pick up Machinegun, Pick up Rocket Launcher and Pick up Meat Cleaver are
+    Pick up Machine Gun, Pick up Rocket Launcher and Pick up Meat Cleaver are
     Overtime checks: the Special Forces carry the guns, and the Meat Cleaver
     lies in the Meat Processing Area from Overtime on. Without Blender Item
     Logic they only exist when the goal includes Overtime, and under Overtime
@@ -75,13 +75,13 @@ class ItemSanity(Toggle):
 
 class BlenderItemLogic(Toggle):
     """
-    Puts the Blender in logic. Weapon recipes need Book [Blender]; two foods
+    Puts the Blender in logic. Weapon recipes need Book [Blender Manual]; two foods
     make a juice without it. Every Blender stands in Paradise Plaza, Colby's
     Movieland, Al Fresca Plaza or the Food Court.
 
     On: a weapon or juice blended from two items counts toward reaching
     checks. With ItemSanity, Pick up Molotov Cocktail and the seven juice
-    checks are added, and Pick up Machinegun, Rocket Launcher and Meat Cleaver
+    checks are added, and Pick up Machine Gun, Rocket Launcher and Meat Cleaver
     exist on every goal (they no longer only hold filler under Overtime Checks
     Filler).
 
@@ -949,7 +949,7 @@ class ExcludeOverpoweredItems(Toggle):
     powerful from the AP item pool:
 
       * Book [Infinite Durability]  (weapons never break)
-      * Book [Martial Arts]         (massively-boosted unarmed damage)
+      * Book [Martial Master]         (massively-boosted unarmed damage)
       * Laser Sword                 (high-damage, high-durability weapon)
       * Real Mega Buster            (high-damage ranged weapon)
       * Rocket Launcher             (high-damage explosive weapon)
