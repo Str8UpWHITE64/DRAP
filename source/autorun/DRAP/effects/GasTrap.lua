@@ -122,7 +122,9 @@ end
 local function finish(why, force_leave, watchdog)
     local cond = player_cond()
     if cond then
-        if force_leave and sp_status(cond) == SP_CULT_BLIND then
+        -- The timer goes back to idle below, and a status still on at that point would never count down
+        -- or end, so he is always taken out of it first.
+        if sp_status(cond) == SP_CULT_BLIND then
             Shared.safe(function() cond:call("ActionLeaveSpStatus", SP_CULT_BLIND, true, true) end)
             if watchdog then M.log("watchdog: forced Frank out of the powder status") end
         end
@@ -166,8 +168,36 @@ function M.fire()
     return true
 end
 
+-- Self-heal. The powder status with the unsteady timer at idle never counts down or ends (the game only
+-- ends it when the timer runs out and Frank wiggles free), and while it is on the gun aim points far off the
+-- crosshair, through area loads. The game itself never leaves that pair behind, so whatever left it
+-- (this trap, an earlier session's state, another effect) is undone here.
+local HEAL_CHECK = 0.5          -- seconds between looks
+local HEAL_AFTER = 1.0          -- the pair must hold this long before it is undone
+local heal_last = 0
+local heal_since = nil
+local heal_count = 0
+
+local function heal()
+    local now = os.clock()
+    if now - heal_last < HEAL_CHECK then return end
+    heal_last = now
+    local cond = player_cond()
+    if not cond then heal_since = nil; return end
+    if sp_status(cond) ~= SP_CULT_BLIND or unsteady_type(cond) ~= UNSTEADY_INVALID then
+        heal_since = nil
+        return
+    end
+    heal_since = heal_since or now
+    if now - heal_since < HEAL_AFTER then return end
+    Shared.safe(function() cond:call("ActionLeaveSpStatus", SP_CULT_BLIND, true, true) end)
+    heal_since = nil
+    heal_count = heal_count + 1
+    M.log(string.format("powder status was left on with no timer -- ended (%d this session)", heal_count))
+end
+
 local function tick()
-    if not active then return end
+    if not active then return heal() end
     local now = os.clock()
     local cond = player_cond()
     if not cond then return end
@@ -189,8 +219,10 @@ local function tick()
     if active.entered then
         return finish("Frank is free")                  -- wiggled out, or the timer ended
     end
-    if now - active.started >= ENTER_WAIT then
-        return finish("the status never showed")
+    -- The status can come in late (Frank busy with the camera or a motion). Keep the timer and watch until the
+    -- deadline instead of giving up, so a late status is seen and ended rather than left on with no timer.
+    if now - active.started >= ENTER_WAIT and now >= active.deadline then
+        return finish("the status never showed", true)
     end
 end
 

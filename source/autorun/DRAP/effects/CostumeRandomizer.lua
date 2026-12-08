@@ -375,6 +375,70 @@ local function aim_line()
     return line, b.deg
 end
 
+-- What the aim looks like from the inside, for the next time it goes wrong: the special-control status and unsteady
+-- timer, the three lower spine joints' local rotation (angle off identity), the joint map in use, and whether the
+-- spine bend's centre-of-gravity joint is Frank's own joint of that name. Written once per raise end, and only when
+-- it changed since the last one or the raise was off with a weapon in hand, so a normal session adds a few lines.
+local aim_state_sig = nil
+local aim_bad_logged = false
+
+local function aim_state_text()
+    local pm = sdk.get_managed_singleton(PM_TYPE)
+    local go = pm and pm:call("get_CurrentPlayer")
+    local tr = go and go:call("get_Transform")
+    if not tr then return nil end
+    local parts = {}
+    local cond = pm:call("get_CurrentPlayerCondition")
+    if cond then
+        parts[#parts + 1] = string.format("status %s, unsteady %s/%s", tostring(cond:call("get_SpControlStatus")),
+            tostring(cond:call("get_UnSteadyType")), tostring(cond:get_field("CurrentUnSteadyTimer")))
+    end
+    local own, spine = {}, {}
+    local arr = tr:call("get_Joints")
+    local n = arr and arr:get_size() or 0
+    for i = 0, n - 1 do
+        local j = arr:get_element(i)
+        local nm = j and j:call("get_Name")
+        if nm then
+            own[tostring(nm)] = j
+            if tostring(nm):match("^C_Spine_0[012]$") then
+                local q = j:call("get_LocalRotation")
+                spine[#spine + 1] = string.format("%s %.1f", tostring(nm):sub(-2), math.deg(2 * math.acos(math.min(1, math.abs(q.w)))))
+            end
+        end
+    end
+    if #spine > 0 then parts[#parts + 1] = "spine " .. table.concat(spine, "/") end
+    local mot = go:call("getComponent(System.Type)", sdk.typeof("via.motion.Motion"))
+    local jm = mot and mot:call("get_JointMap")
+    local jp = jm and jm:call("get_ResourcePath")
+    if jp then parts[#parts + 1] = "jmap " .. (tostring(jp):match("([^/\\]+)$") or tostring(jp)) end
+    local sb = go:call("getComponent(System.Type)", sdk.typeof("app.solid.IkSpineBendController"))
+    local cog = sb and sb:call("get_COG")
+    if cog then
+        local cn = tostring(cog:call("get_Name"))
+        local mine = own[cn]
+        parts[#parts + 1] = string.format("cog %s %s", cn,
+            (mine and mine:get_address() == cog:get_address()) and "own" or "NOT own")
+    end
+    return table.concat(parts, ", ")
+end
+
+local function log_aim_state(armed_bad)
+    local ok, text = pcall(aim_state_text)
+    if not ok or not text then return end
+    local sig = text:gsub("%.%d", "")      -- whole degrees only decide a change
+    if armed_bad then
+        if aim_bad_logged and sig == aim_state_sig then return end
+        aim_bad_logged = true
+        log.warn("aim state (off with a weapon): " .. text)
+    else
+        aim_bad_logged = false
+        if sig == aim_state_sig then return end
+        log.info("aim state: " .. text)
+    end
+    aim_state_sig = sig
+end
+
 local function watch_aim()
     aim.frame = aim.frame + 1
     if aim.frame % 6 ~= 0 then return end
@@ -389,6 +453,7 @@ local function watch_aim()
         if aim.up and aim.first then
             local line, best = aim_line()
             if best > AIM_OFF_DEG then log.warn(line .. " -- OFF") else log.info(line) end
+            log_aim_state(best > AIM_OFF_DEG and tostring(aim.first.item) ~= "0")
         end
         aim.up = false
         return
