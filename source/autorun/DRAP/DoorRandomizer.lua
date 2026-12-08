@@ -282,6 +282,25 @@ local function extract_hit_data(hit_data_obj)
     }
 end
 
+-- Some areas have two doors to the same place that the game numbers alike.
+-- The Hideout's second entrance and exit both read as door 0, so they are
+-- told apart by where they land and given door 1 here. The landing spot is read
+-- before a redirect moves it.
+local SECOND_DOORS = {
+    ["SCN_s401|s400"] = { x = -15.7, z = -182.3 },
+    ["SCN_s400|s401"] = { x = -17.4, z = -184.2 },
+}
+
+local function second_door_no(data, area, door_no)
+    local spot = SECOND_DOORS[tostring(area) .. "|" .. tostring(data.mAreaJumpName or "")]
+    local pos = data.mAreaJumpPos_vec
+    if spot and pos and (door_no or 0) == 0
+        and math.abs((pos.x or 0) - spot.x) < 1.0 and math.abs((pos.z or 0) - spot.z) < 1.0 then
+        return 1
+    end
+    return door_no
+end
+
 local function generate_door_id(data, from_area_code)
     if not data then return "unknown" end
 
@@ -300,7 +319,7 @@ local function generate_door_id(data, from_area_code)
     end
 
     if data.mDoorNo then
-        table.insert(id_parts, "door" .. tostring(data.mDoorNo))
+        table.insert(id_parts, "door" .. tostring(second_door_no(data, current_area, data.mDoorNo)))
     end
 
     return table.concat(id_parts, "|")
@@ -1541,6 +1560,11 @@ function M.resolve_destination(level_path, vanilla_jump_name, hit_data_obj)
     if hit_data_obj and discover_hit_data_fields() then
         local v = read_hit_data_field(hit_data_obj, "mDoorNo")
         if v then door_no = v end
+        local data = extract_hit_data(hit_data_obj)
+        if data then
+            data.mAreaJumpName = vanilla_jump_name
+            door_no = second_door_no(data, level_path, door_no)
+        end
     end
 
     local door_id = tostring(level_path) .. "|" .. tostring(vanilla_jump_name)
@@ -1861,7 +1885,7 @@ local function build_warp_targets()
     -- under `from` and labels them "<from> - <to>", which reads as "the door
     -- in <from>" -- so it should land them in `from`, at that door.
     --
-    -- Every door has a reverse record (all 54 checked), and the reverse of
+    -- Every door has a reverse record, and the reverse of
     -- A->B arrives in A beside the same doorway. That is the position to use.
     local reverse = {}
     for _, d in ipairs(loaded.doors) do

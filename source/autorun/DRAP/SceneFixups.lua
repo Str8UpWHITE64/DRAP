@@ -643,8 +643,8 @@ end
 -- Overtime's Special Forces come with the cutscene that plays on reaching
 -- North Plaza from Carlito's Hideout: it raises 146 (EV_EVS22), and the
 -- Special Forces enemy set needs 146 on and 151 off. Shuffled, the hideout's
--- North Plaza door goes elsewhere, the cutscene never plays and they never
--- come. So from the start of Overtime (312) until 146 is on, that door keeps
+-- North Plaza doors go elsewhere, the cutscene never plays and they never
+-- come. So from the start of Overtime (312) until 146 is on, those doors keep
 -- its vanilla target. Judged on the flags, so a reload or a second visit
 -- before the cutscene gets the same door. Looked at again every second while
 -- in the hideout rather than once on the load: a load can show the previous
@@ -652,7 +652,7 @@ end
 local OVERTIME_FLAG = 312
 local SPECIAL_FORCES_FLAG = 146
 local HIDEOUT_SCENE = "SCN_s401"
-local HIDEOUT_NP_DOOR_ID = "SCN_s401|s400|door0"
+local HIDEOUT_NP_DOOR_IDS = { "SCN_s401|s400|door0", "SCN_s401|s400|door1" }
 local HIDEOUT_NP_CHECK_SECONDS = 1.0
 local hideout_np_checked_at = -math.huge
 
@@ -681,7 +681,11 @@ local function watch_hideout_np_door()
     local arrived = event_flag(SPECIAL_FORCES_FLAG)
     if overtime == nil or arrived == nil then return end
     local hold = Activation.is_active() == true and overtime and not arrived
-    if dr.set_vanilla_hold(HIDEOUT_NP_DOOR_ID, hold) then
+    local changed = false
+    for _, door_id in ipairs(HIDEOUT_NP_DOOR_IDS) do
+        if dr.set_vanilla_hold(door_id, hold) then changed = true end
+    end
+    if changed then
         rejudge_doors()
         log(hold and "s401: Overtime and no Special Forces yet -- the North Plaza door keeps its vanilla target"
                  or "s401: the North Plaza door is back on its shuffled target")
