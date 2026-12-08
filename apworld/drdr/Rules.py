@@ -9,6 +9,7 @@ import re
 from typing import Any, List
 
 from BaseClasses import Location, LocationProgressType
+from worlds.generic.Rules import add_item_rule
 
 from rule_builder.rules import (
     And, CanReachLocation, CanReachRegion, Has, HasAll, NestedRule, Or, Rule,
@@ -597,6 +598,48 @@ def item_sanity_rule(regions, ep_shutter, jessie, after_sean=None, after_kent=No
         return rule
     return And(jessie, rule)
 
+
+
+def _overtime_only_names(world) -> set:
+    """Names of the checks that cannot be reached before Overtime, read from
+    the rules themselves: reachable with every item in hand, but not once
+    "Get bit!" (the first Overtime check) is shut. A check that needs it
+    directly, or through a region or another check, falls out of this.
+    Cached on the world: the rules are final when it is first asked."""
+    cached = getattr(world, "_overtime_only_cache", None)
+    if cached is not None:
+        return cached
+    from BaseClasses import CollectionState
+    multiworld, player = world.multiworld, world.player
+    try:
+        gate = multiworld.get_location("Get bit!", player)
+    except KeyError:
+        world._overtime_only_cache = set()
+        return world._overtime_only_cache
+
+    def everything():
+        state = CollectionState(multiworld)
+        for item in multiworld.itempool:
+            if item.player == player and item.advancement:
+                state.collect(item, prevent_sweep=True)
+        for location in multiworld.get_locations(player):
+            if (location.item is not None and location.item.player == player
+                    and location.item.advancement):
+                state.collect(location.item, prevent_sweep=True)
+        return state
+
+    mine = list(multiworld.get_locations(player))
+    open_state = everything()
+    reachable = {loc.name for loc in mine if loc.can_reach(open_state)}
+    saved = gate.access_rule
+    gate.access_rule = lambda state: False
+    try:
+        shut_state = everything()
+        shut = {loc.name for loc in mine if loc.can_reach(shut_state)}
+    finally:
+        gate.access_rule = saved
+    world._overtime_only_cache = reachable - shut
+    return world._overtime_only_cache
 
 def set_rules(world) -> None:
 
@@ -1977,25 +2020,27 @@ def set_rules(world) -> None:
     # Items are deliberately untouched. The Clock Tower Tunnel Key and Humvee
     # Key stay progression -- the ask was to stop needing what is IN Overtime,
     # not to stop needing a key to get through it.
+    _overtime_names = {
+        _d.name
+        for _table in location_tables.values()
+        for _d in _table
+        if _d.category == DRLocationCategory.OVERTIME_SCOOP
+        or (_d.category == DRLocationCategory.SPECIAL_FORCES_SCOOP
+            and not world.options.special_forces_mode.value)
+    }
+    if getattr(world, "item_sanity", False):
+        # With Blender Item Logic these can be blended on any goal, so
+        # they hold real items.
+        _overtime_names |= {"Pick up " + _n for _n in item_sanity_overtime_only
+                            if not (_blender and "Pick up " + _n in ITEM_SANITY_BLENDED)}
+
     if world.options.overtime_checks_filler:
-        _overtime_names = {
-            _d.name
-            for _table in location_tables.values()
-            for _d in _table
-            if _d.category == DRLocationCategory.OVERTIME_SCOOP
-            or (_d.category == DRLocationCategory.SPECIAL_FORCES_SCOOP
-                and not world.options.special_forces_mode.value)
-        }
-        if getattr(world, "item_sanity", False):
-            # With Blender Item Logic these can be blended on any goal, so
-            # they hold real items.
-            _overtime_names |= {"Pick up " + _n for _n in item_sanity_overtime_only
-                                if not (_blender and "Pick up " + _n in ITEM_SANITY_BLENDED)}
         if world.options.goal.value == 0:
             # Ending S: the Ending A check sits just before Overtime, so it
             # is filler-only too. On the Ending A goal it IS the goal.
             _overtime_names.add(
                 "Ending A: Solve all of the cases and be on the helipad at 12pm")
+        _overtime_names |= _overtime_only_names(world)
         for location in world.multiworld.get_locations(world.player):
             if location.name in _overtime_names:
                 location.progress_type = LocationProgressType.EXCLUDED
@@ -2405,3 +2450,23 @@ def set_rules(world) -> None:
 
     # Victory Condition
     world.set_completion_rule(Has("Victory"))
+
+    # Without the filler option, Overtime still never holds an item the 72
+    # hours need: the checks there come after the point of no return, so an
+    # item that opens a 72 Hour check (or is needed to reach Overtime) has to
+    # be somewhere the player can still use it. Only the Overtime keys, items
+    # that are not progression, and other games' items are allowed. Another
+    # game's items cannot be steered from here. Last, so every rule is in.
+    if not world.options.overtime_checks_filler:
+        _ot_only_items = frozenset({"Clock Tower Tunnel Key", "Humvee Key"})
+        _player = world.player
+
+        def _overtime_item_rule(item, _player=_player, _ok=_ot_only_items):
+            return (item.player != _player or not item.advancement
+                    or item.name in _ok)
+
+        for location in world.multiworld.get_locations(world.player):
+            if location.address is not None and (
+                    location.name in _overtime_names
+                    or location.name in _overtime_only_names(world)):
+                add_item_rule(location, _overtime_item_rule)
