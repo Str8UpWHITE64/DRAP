@@ -267,31 +267,31 @@ class Goal(Choice):
     """
     Determines the victory condition for the game.
 
-    Ending S: Complete all Overtime missions and defeat Brock on the tank.
-              This is the full game experience including Overtime Mode.
-
     Ending A: Solve all of the cases and reach the helipad by 12pm on Day 4.
               Overtime locations are removed from the pool, making for a shorter run.
 
+    Ending S: Complete all Overtime missions and defeat Brock on the tank.
+              This is the full game experience including Overtime Mode.
+
     Savior:   Rescue a specified number of survivors (see "Savior Survivor Goal"
               below). In ScoopSanity, there are no Main Scoop locations.
-
-    Zombie Genocider:
-              Kill 53,594 zombies spread across every area of the mall. Forces
-              "Zombie Kill Tiers" to Genocide regardless of what it is set to.
-              In ScoopSanity, there are no Main Scoop locations.
 
     Psycho:   Kill a specified number of survivors (see "Psycho Kill Goal" below).
               Survivors will turn hostile once they are encountered. Only kills by
               Frank count, not ones from zombies, so setting the goal below 48 leaves
               room for missed kills. In ScoopSanity, there are no Main Scoop locations.
+
+    Zombie Genocider:
+              Kill 53,594 zombies spread across every area of the mall. Forces
+              "Zombie Kill Tiers" to Genocide regardless of what it is set to.
+              In ScoopSanity, there are no Main Scoop locations.
     """
     display_name = "Goal"
-    option_ending_s = 0
     option_ending_a = 1
+    option_ending_s = 0
     option_savior = 2
-    option_zombie_genocider = 3
     option_psycho = 4
+    option_zombie_genocider = 3
     default = 1
 
 
