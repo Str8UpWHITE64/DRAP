@@ -128,8 +128,8 @@ local TRACKED_EVENT_FLAGS = {
     -- Deliberately not 527 or 529 -- those pair with 528 and 530 but switch
     -- off again moments later, and these are read as levels, so a momentary
     -- flag would never be seen.
-    [528]  = 'Open Gate 1',
-    [530]  = 'Open Gate 2',
+    [528]  = 'Open Gate 1 in the Clock Tower Tunnel',
+    [530]  = 'Open Gate 2 in the Clock Tower Tunnel',
     [1349] = 'Raise the final gate',
 
     -- The three camera upgrades, picked up in camera shops. Contiguous

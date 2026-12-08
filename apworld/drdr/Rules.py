@@ -1336,9 +1336,9 @@ def set_rules(world) -> None:
 
         # The tunnel in the order it is walked: Isabela crawls through the first
         # gate, opens the second, then the lever raises the last one.
-        world.set_rule(world.multiworld.get_location("Open Gate 1", world.player), CanReachLocation("Proceed through the cave with Isabela"))
-        world.set_rule(world.multiworld.get_location("Open Gate 2", world.player), CanReachLocation("Open Gate 1"))
-        world.set_rule(world.multiworld.get_location("Raise the final gate", world.player), CanReachLocation("Open Gate 2"))
+        world.set_rule(world.multiworld.get_location("Open Gate 1 in the Clock Tower Tunnel", world.player), CanReachLocation("Proceed through the cave with Isabela"))
+        world.set_rule(world.multiworld.get_location("Open Gate 2 in the Clock Tower Tunnel", world.player), CanReachLocation("Open Gate 1 in the Clock Tower Tunnel"))
+        world.set_rule(world.multiworld.get_location("Raise the final gate", world.player), CanReachLocation("Open Gate 2 in the Clock Tower Tunnel"))
 
         world.set_rule(world.multiworld.get_location("Get to the Humvee", world.player), And(Has("Humvee Key") if _gating else True_(), CanReachLocation("Raise the final gate"), CanReachRegion("Clock Tower Tunnel")))
 

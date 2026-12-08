@@ -784,8 +784,8 @@ location_tables = {
 
     "Clock Tower Tunnel": [
         DRLocationData("Proceed through the cave with Isabela", "Milk", DRLocationCategory.OVERTIME_SCOOP),
-        DRLocationData("Open Gate 1", "Milk", DRLocationCategory.OVERTIME_SCOOP),
-        DRLocationData("Open Gate 2", "Milk", DRLocationCategory.OVERTIME_SCOOP),
+        DRLocationData("Open Gate 1 in the Clock Tower Tunnel", "Milk", DRLocationCategory.OVERTIME_SCOOP),
+        DRLocationData("Open Gate 2 in the Clock Tower Tunnel", "Milk", DRLocationCategory.OVERTIME_SCOOP),
         DRLocationData("Raise the final gate", "Milk", DRLocationCategory.OVERTIME_SCOOP),
         DRLocationData("Get to the Humvee", "Milk", DRLocationCategory.OVERTIME_SCOOP),
         DRLocationData("Fight a tank and win", "Milk", DRLocationCategory.OVERTIME_SCOOP),
