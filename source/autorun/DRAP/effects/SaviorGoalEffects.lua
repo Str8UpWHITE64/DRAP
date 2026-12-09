@@ -76,6 +76,13 @@ end
 -- reachable at all.
 local RESCUE_MILESTONES = { 5, 10, 15, 20, 25, 30, 35, 40, 45, 48 }
 
+-- "Get 48 survivors to join" is read from the save's join counter by
+-- ChallengeTracker. Rescuing all 48 means all 48 joined, so the same count
+-- sends it too: a counter that stops short (a join the save never counted)
+-- cannot hold the check back.
+local JOIN_ALL_LOCATION = "Get 48 survivors to join"
+local join_all_logged = false
+
 local function send_rescue_milestones()
     if not (AP and AP.AP_BRIDGE and AP.AP_BRIDGE.check) then return end
     local n = count_rescued()
@@ -86,6 +93,17 @@ local function send_rescue_milestones()
             pcall(AP.AP_BRIDGE.check,
                 string.format("Rescue %d survivors", threshold))
         end
+    end
+    if n >= RESCUE_MILESTONES[#RESCUE_MILESTONES] then
+        if not join_all_logged then
+            join_all_logged = true
+            local joined
+            local ok, ct = pcall(function() return AP.ChallengeTracker.get_state().NpcJoinCount end)
+            if ok and ct then joined = ct.last_base end
+            log(string.format("All %d survivors rescued; save join counter reads %s",
+                n, tostring(joined)))
+        end
+        pcall(AP.AP_BRIDGE.check, JOIN_ALL_LOCATION)
     end
 end
 
