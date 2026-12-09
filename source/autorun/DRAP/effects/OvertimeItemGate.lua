@@ -385,50 +385,13 @@ local function install_hook()
     end
 end
 
-local register_hooked = false
+-- Nothing hides an ingredient's prompt. Its check comes from the game's own
+-- pickup flags, so a sent check says nothing about whether the object was
+-- taken, and hiding the prompt would strand it. The flag stays so the status
+-- command and the on_frame installers keep their shape.
+local register_hooked = true
 
---- Once the check is sent the prompt has no purpose, so stop registering the
---- interaction. The item stays visible; Frank simply will not reach for it.
-local function install_register_hook()
-    if register_hooked then return end
-    local td = sdk.find_type_definition(PIM_TYPE)
-    if not td then return end
-    local m = td:get_method("RegisterInteraction")
-    if not m then
-        M.log.warn("RegisterInteraction not found -- the prompt will keep showing")
-        register_hooked = true
-        return
-    end
-
-    local ok = pcall(sdk.hook, m,
-        function(args)
-            if not enabled then return end
-            if not (Activation.is_active() or console_override) then return end
-
-            local go_name, idx = name_from_args(args)
-            if not go_name then return end
-            local item = item_for(go_name)
-            if not item then return end
-            if has_received(item.name) then return end
-            if not sent[item.name] then return end   -- let them reach for it once
-
-            if verbose then
-                say_once("hide:" .. item.name, string.format(
-                    "hiding the %s prompt (arg %d) -- check already sent",
-                    item.name, idx or -1))
-            end
-            if dry_run then return end
-            return sdk.PreHookResult.SKIP_ORIGINAL
-        end,
-        function(retval) return retval end)
-
-    register_hooked = true
-    if ok then
-        M.log("RegisterInteraction hooked -- prompts hide once their check is sent")
-    else
-        M.log.warn("could not hook RegisterInteraction")
-    end
-end
+local function install_register_hook() end
 
 --- Suppress the pickup icon. Learns its Guid the first time an item is muted,
 --- then refuses that element for as long as anything is muted.
@@ -537,54 +500,7 @@ local function suppress_current()
         return
     end
 
-    if not gating then return end
-
-    local item = item_for(go_name)
-    if not item then return end
-    if has_received(item.name) then return end
-    if not sent[item.name] then return end      -- the first reach must land
-
-    if dry_run then
-        say_once("wouldhide:" .. item.name,
-            "would hide the " .. item.name .. " prompt")
-        return
-    end
-
-    -- Switch off the object's own handler: that takes the icon with it.
-    -- Clearing the interaction only hides the prompt.
-    if not muted[go_name] then
-        local cur
-        pcall(function() cur = pim:call("get_CurrentInteraction") end)
-        local go
-        if cur then pcall(function() go = cur:get_field("gameObject") end) end
-        if go then
-            local handler
-            pcall(function()
-                handler = go:call("getComponent(System.Type)",
-                                  sdk.typeof(KEY_ITEM_HANDLER))
-            end)
-            if handler then
-                local ok = pcall(function() handler:call("set_Enabled", false) end)
-                if ok then
-                    muted[go_name] = handler
-                    -- Watch the next second of SignBoard traffic: whatever it
-                    -- draws now is this item's prompt.
-                    learning_until = os.clock() + 1.0
-                    M.log(string.format(
-                        "muted %s -- learning its icon Guid", item.name))
-                else
-                    M.log.warn("could not disable the handler on " .. go_name)
-                end
-            else
-                say_once("nohandler:" .. go_name,
-                    "no KeyItemHandler on " .. go_name .. " -- falling back to clearing")
-            end
-        end
-    end
-
-    pcall(function() pim:call("clearCurrentInteraction") end)
-    say_once("hide:" .. item.name,
-        "hiding the " .. item.name .. " prompt -- its check is already sent")
+    -- Ingredients are never hidden or muted; see install_register_hook.
 end
 
 --- Give an object its handler back, so a granted item can be taken normally.
@@ -651,20 +567,37 @@ local function poll_pickup_flags()
     local efm = sdk.get_managed_singleton("app.solid.gamemastering.EventFlagsManager")
     if not efm then return end
 
+    local function on(flag)
+        local ok, v = pcall(function() return efm:call("evFlagCheck", flag) end)
+        return ok and v == true
+    end
+
     for _, item in pairs(ITEMS) do
         if not sent[item.name] then
-            for _, flag in ipairs(item.pickup_flags or {}) do
-                local ok, on = pcall(function() return efm:call("evFlagCheck", flag) end)
-                if ok and on == true then
-                    sent[item.name] = true
-                    local bridge = AP and AP.AP_BRIDGE
-                    if bridge and bridge.check then
-                        pcall(bridge.check, "Find the " .. item.name)
-                    end
-                    M.log(string.format("%s already collected (flag %d) -- check sent",
-                        item.name, flag))
-                    break
+            -- A pickup sets all four flags together. The item flag alone is
+            -- proof; so are the scoop row's end and success flags together.
+            -- The row's end flag on its own is not: the game has been seen to
+            -- write it with no pickup, which sent the check for an ingredient
+            -- still lying in the mall.
+            local pf = item.pickup_flags or {}
+            local proof
+            if on(item.get_flag) then
+                proof = item.get_flag
+            elseif pf[3] and pf[4] and on(pf[3]) and on(pf[4]) then
+                proof = pf[3]
+            end
+            if proof then
+                sent[item.name] = true
+                local bridge = AP and AP.AP_BRIDGE
+                if bridge and bridge.check then
+                    pcall(bridge.check, "Find the " .. item.name)
                 end
+                M.log(string.format("%s already collected (flag %d) -- check sent",
+                    item.name, proof))
+            elseif pf[3] and on(pf[3]) then
+                say_once("lone:" .. item.name, string.format(
+                    "%s: row end flag %d is on without the pickup -- no check",
+                    item.name, pf[3]))
             end
         end
     end
