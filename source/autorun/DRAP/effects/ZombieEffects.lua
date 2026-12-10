@@ -158,6 +158,9 @@ local SPAWN_MULT_MAX = 5
 local _spawn_mult = 1
 local _spawn_bases = {}          -- layout resource id -> vanilla {cnt, spd}
 local _spawn_hook_installed = false
+-- layout address -> {cnt written, vanilla cnt, vanilla speedy} for layouts the
+-- init hook scaled, so a later reader can tell scaled from vanilla.
+local _init_scaled = {}
 -- Log what each scale write did. Off by default: this runs on every area load.
 local _spawn_verbose = false
 
@@ -185,10 +188,16 @@ local function _apply_spawn_scale()
     end
     local rid = tostring(res and safe(function() return res:get_field("mId") end) or "?")
     if not _spawn_bases[rid] then
-        _spawn_bases[rid] = {
-            cnt = tonumber(safe(function() return lay:get_field("mAllSetCnt") end)) or 0,
-            spd = tonumber(safe(function() return lay:get_field("mSpeedyNum") end)) or 0,
-        }
+        local cnt = tonumber(safe(function() return lay:get_field("mAllSetCnt") end)) or 0
+        local spd = tonumber(safe(function() return lay:get_field("mSpeedyNum") end)) or 0
+        -- The init hook usually scales a layout before this first sees it.
+        -- Reading that back as vanilla would scale it a second time.
+        local addr = safe(function() return lay:get_address() end)
+        local rec = addr and _init_scaled[addr]
+        if rec and rec.cnt == cnt then
+            cnt, spd = rec.orig_cnt, rec.orig_spd
+        end
+        _spawn_bases[rid] = { cnt = cnt, spd = spd }
     end
     local b = _spawn_bases[rid]
     local want_cnt = math.floor(b.cnt * _spawn_mult)
@@ -217,7 +226,6 @@ end
 -- instantinateZombies pre-hook was missing. Address checked unique before
 -- hooking (fn 140c926f0), per the fold hazard.
 local _init_hook_installed = false
-local _init_scaled = {}          -- layout address -> the count we wrote
 
 --- Scale a layout we were handed directly. No resource id here, so idempotence
 --- is by remembering what we wrote: if it still reads that, this is a repeat
@@ -226,14 +234,15 @@ local function _scale_layout_now(lay)
     local addr = safe(function() return lay:get_address() end)
     local cnt = tonumber(safe(function() return lay:get_field("mAllSetCnt") end))
     if not cnt then return end
-    if addr and _init_scaled[addr] == cnt then return end
+    local rec = addr and _init_scaled[addr]
+    if rec and rec.cnt == cnt then return end
 
     local spd = tonumber(safe(function() return lay:get_field("mSpeedyNum") end)) or 0
     local want_cnt = math.floor(cnt * _spawn_mult)
     local want_spd = math.floor(spd * _spawn_mult)
     pcall(function() lay:set_field("mAllSetCnt", want_cnt) end)
     pcall(function() lay:set_field("mSpeedyNum", want_spd) end)
-    if addr then _init_scaled[addr] = want_cnt end
+    if addr then _init_scaled[addr] = { cnt = want_cnt, orig_cnt = cnt, orig_spd = spd } end
     if _spawn_verbose then
         log(string.format("init-hook: %d/%d -> %d/%d (reads back %s/%s)",
             cnt, spd, want_cnt, want_spd,
