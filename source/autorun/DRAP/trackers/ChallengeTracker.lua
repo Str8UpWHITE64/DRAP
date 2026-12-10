@@ -75,6 +75,9 @@ local CHALLENGES = {
         label   = "Survivors joined (ever)",
         targets = { 48 },
         location_ids = { "Get 48 survivors to join" },
+        -- Paul cannot join under Spitter Only, so that mode asks for 47.
+        spitter_targets = { 47 },
+        spitter_location_ids = { "Get 47 survivors to join" },
     },
     zombieKill_1Play = {
         label   = "Zombies killed",
@@ -281,7 +284,17 @@ M.on_challenge_threshold = nil
 
 --- The targets and location ids in force: the extra set joins them while
 --- its option is on.
+local spitter_only = false
+
+--- Spitter Only swaps in the targets and location ids marked for it.
+function M.set_spitter_only(enabled)
+    spitter_only = enabled == true
+end
+
 local function targets_of(def)
+    if spitter_only and def.spitter_targets then
+        return def.spitter_targets, def.spitter_location_ids
+    end
     if def.extra_targets and def.extra_active and def.extra_active() then
         local t, ids = {}, {}
         local n = #def.targets - (def.extra_drop_last and 1 or 0)

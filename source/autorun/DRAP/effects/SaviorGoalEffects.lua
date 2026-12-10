@@ -81,6 +81,10 @@ local RESCUE_MILESTONES = { 5, 10, 15, 20, 25, 30, 35, 40, 45, 48 }
 -- sends it too: a counter that stops short (a join the save never counted)
 -- cannot hold the check back.
 local JOIN_ALL_LOCATION = "Get 48 survivors to join"
+-- Paul cannot be rescued under Spitter Only, so that mode has 47 to join and
+-- its own check for them.
+local JOIN_ALL_LOCATION_SPITTER = "Get 47 survivors to join"
+local SPITTER_JOIN_COUNT = 47
 local join_all_logged = false
 
 local function send_rescue_milestones()
@@ -94,7 +98,9 @@ local function send_rescue_milestones()
                 string.format("Rescue %d survivors", threshold))
         end
     end
-    if n >= RESCUE_MILESTONES[#RESCUE_MILESTONES] then
+    local spitter = AP.SpitterOnlyEnabled == true
+    local join_count = spitter and SPITTER_JOIN_COUNT or RESCUE_MILESTONES[#RESCUE_MILESTONES]
+    if n >= join_count then
         if not join_all_logged then
             join_all_logged = true
             local joined
@@ -103,7 +109,7 @@ local function send_rescue_milestones()
             log(string.format("All %d survivors rescued; save join counter reads %s",
                 n, tostring(joined)))
         end
-        pcall(AP.AP_BRIDGE.check, JOIN_ALL_LOCATION)
+        pcall(AP.AP_BRIDGE.check, spitter and JOIN_ALL_LOCATION_SPITTER or JOIN_ALL_LOCATION)
     end
 end
 

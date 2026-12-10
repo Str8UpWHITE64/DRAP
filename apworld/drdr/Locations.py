@@ -941,6 +941,9 @@ location_tables = {
         DRLocationData("Photograph 170 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
         DRLocationData("Photograph 180 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
         DRLocationData("Photograph 190 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
+        # Appended: Spitter Only takes the place of "Get 48 survivors to join".
+        # Paul cannot be rescued there, so 47 is the most that can join.
+        DRLocationData("Get 47 survivors to join", "Milk", DRLocationCategory.CHALLENGE),
     ]
 }
 

@@ -63,7 +63,7 @@ Music Shuffle is described in [Custom music](MUSIC.md). The goals are described 
 | `hostile_survivor_count_max` | Hostile NPC Count Max | 3 | Maximum number of hostile NPCs spawned per Hostile NPC Trap (1 to 10). |
 | `cult_limited` | Cult Limited | false | In ScoopSanity, cultists will appear after beginning either "The Cult" or "A Strange Group", and they will remain in the mall indefinitely. |
 | `special_forces_mode` | Special Forces Mode | none | Puts the Special Forces in the mall before Overtime: `none` (default), `item`, or `permanent`. |
-| `spitter_only` | Spitter Only | false | This mode limits Frank to Spitfire only. Other weapons are removed from the item pool; skills, stats, keys, traps, and healing items stay. |
+| `spitter_only` | Spitter Only | false | This mode limits Frank to Spitfire only. Other weapons are removed from the item pool; skills, stats, keys, traps, and healing items stay. Paul Carson cannot be rescued, so "Get 47 survivors to join" replaces "Get 48 survivors to join". |
 | `night_mode_enabled` | Night Mode | false | When enabled, zombies behave as if it is always night, regardless of the in-game time. |
 | `hardcore_zombies_enabled` | Hardcore Zombies | false | When enabled, zombies become significantly more dangerous on top of Night Mode. Turning this on without enabling Night Mode auto-enables it. |
 | `zombie_spawn_multiplier` | Zombie Spawn Multiplier | 1 | Multiplies the number of zombies each area spawns. |

@@ -134,6 +134,7 @@ PSYCHO_EXCLUDED_LOCATIONS = {
     "Escort 8 survivors at once",
     "Frank the pimp",
     "Get 48 survivors to join",
+    "Get 47 survivors to join",
     # The reliable 10,000 PP shot is Jeff and Natalie hugging on the rooftop,
     # and under Psycho they are targets, not a couple. No other spot has been
     # confirmed to give it consistently.
@@ -171,6 +172,8 @@ SPITTER_EXCLUDED_LOCATIONS = {
     # 48 rescues means every survivor in the game, and Paul is no longer one
     # of them.
     "Rescue 48 survivors",
+    # Paul never joins, so only 47 can: "Get 47 survivors to join" stands in.
+    "Get 48 survivors to join",
 }
 
 # The most survivors still rescuable once Paul is out, which caps the Savior
@@ -854,6 +857,10 @@ class DRWorld(World):
 
             # Spitting cannot fire a gun or bowl a strike.
             if self.spitter_only and location.name in SPITTER_EXCLUDED_LOCATIONS:
+                continue
+
+            # The 47-join check exists only where Paul cannot join.
+            if not self.spitter_only and location.name == "Get 47 survivors to join":
                 continue
 
             if location.name in self._blender_dropped_names:

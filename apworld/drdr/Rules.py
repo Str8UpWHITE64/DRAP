@@ -1784,9 +1784,12 @@ def set_rules(world) -> None:
     # run is solved.
     # Joining needs survivors alive and willing to follow, which Psycho does
     # not allow. create_region drops that one, so do not rule it either.
+    # Spitter Only has 47 in place of 48: Paul cannot join there.
+    _join_name = ("Get 47 survivors to join" if world.spitter_only
+                  else "Get 48 survivors to join")
     if not world.psycho_mode:
-        world.set_rule(world.multiworld.get_location("Get 48 survivors to join", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Kill Kent on day 3"), CanReachLocation("Kill Cliff"), CanReachLocation("Kill Jo"), CanReachLocation("Kill Adam"), CanReachLocation("Kill Sean"), CanReachLocation("Kill Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul"), (And(all_side_scoops_rule, ending_a_rule) if world.options.scoop_sanity else True_())))
-        world.multiworld.get_location("Get 48 survivors to join", world.player).progress_type = LocationProgressType.EXCLUDED
+        world.set_rule(world.multiworld.get_location(_join_name, world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Kill Kent on day 3"), CanReachLocation("Kill Cliff"), CanReachLocation("Kill Jo"), CanReachLocation("Kill Adam"), CanReachLocation("Kill Sean"), CanReachLocation("Kill Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul"), (And(all_side_scoops_rule, ending_a_rule) if world.options.scoop_sanity else True_())))
+        world.multiworld.get_location(_join_name, world.player).progress_type = LocationProgressType.EXCLUDED
     # Under ScoopSanity it is set with the rescue ladder below instead.
     if not world.options.scoop_sanity:
         world.set_rule(world.multiworld.get_location("Encounter 10 survivors", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Kill Kent on day 3"), CanReachLocation("Kill Cliff"), CanReachLocation("Kill Jo"), CanReachLocation("Kill Adam"), CanReachLocation("Kill Sean"), CanReachLocation("Kill Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul")))
