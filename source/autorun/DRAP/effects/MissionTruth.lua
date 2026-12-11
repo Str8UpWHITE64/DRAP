@@ -114,11 +114,10 @@ local GAME_TEXT = {
 }
 local game_text = {}              -- mission -> { title, info, hint }, read on the frame thread
 
--- Hints that replace the game's own, for the two missions whose hint does not
--- say where to go.
+-- Hints that replace the game's own, for missions whose hint does not say
+-- where to go. A mission with steps gives each step its own hint instead.
 local HINT_OVERRIDE = {
     ["Hideout"] = "Enter the Security Room, then head to Carlito's Hideout in North Plaza with Isabela.",
-    ["Backup for Brad"] = "Head to the Food Court to defeat Carlito, then escort Brad to the book store in Entrance Plaza.",
 }
 
 --- The game's text without its clock: missions do not run to the game's schedule
@@ -302,11 +301,15 @@ end
 -- the last has none and lasts until the mission completes. A step with no
 -- guide keeps the mission's own (its first trigger). Flags and places are
 -- the game's own: the event table's flag for each scene, and the position
--- its pos-info set gives the next leg.
+-- its pos-info set gives the next leg. A step's `hint` replaces the
+-- mission's hint while that step is current.
 local MAIN_STEPS = {
     ["Backup for Brad"] = {
-        { done = { 270 } },                                       -- Carlito beaten in the Food Court
-        { guide = { area = 256, x = 110.0, y = 0.0, z = 140.0 } }, -- the book store in Entrance Plaza
+        { done = { 270 },                                         -- Carlito beaten in the Food Court
+          hint = "Head to the Food Court and defeat Carlito." },
+        -- Brad need not come along: the scene plays when Frank reaches the spot.
+        { guide = { area = 256, x = 110.0, y = 0.0, z = 140.0 },  -- the book store in Entrance Plaza
+          hint = "Head to Everyone Luvs Books in Entrance Plaza." },
     },
     ["Rescue the Professor"] = {
         { done = { 276 } },                                       -- Barnaby found in Entrance Plaza
@@ -344,6 +347,7 @@ local function stepped(name, t)
     if st and st.guide then
         t.area, t.x, t.y, t.z = st.guide.area, st.guide.x, st.guide.y, st.guide.z
     end
+    if st and st.hint then t.hint = st.hint end
     return t
 end
 
