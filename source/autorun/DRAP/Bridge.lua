@@ -7,6 +7,7 @@ local ItemEffects = require("DRAP/ItemEffects")
 local Ledger = require("DRAP/LocationLedger")
 local Activation = require("DRAP/Activation")
 local GameLog = require("DRAP/GameLog")
+local Aliases = require("DRAP/LocationAliases")
 
 local M = Shared.create_module("Bridge")
 
@@ -74,7 +75,11 @@ AP_REF.on_data_package_changed = function(data_package)
 end
 
 function M.get_item_id(name) return AP_ITEMS_BY_NAME[name] end
-function M.get_location_id(name) return AP_LOCATIONS_BY_NAME[name] end
+function M.get_location_id(name)
+    local id = AP_LOCATIONS_BY_NAME[name]
+    if id == nil and Aliases.OLD[name] then id = AP_LOCATIONS_BY_NAME[Aliases.OLD[name]] end
+    return id
+end
 
 ------------------------------------------------------------
 -- Connection Helper
@@ -533,10 +538,23 @@ end
 -- Location Checks
 ------------------------------------------------------------
 
+-- The client answers a name the seed doesn't have with a negative sentinel
+-- (INT64_MIN), not nil, so only a positive id counts as found.
+local function client_location_id(name)
+    local ok, id = pcall(AP_REF.APClient.get_location_id, AP_REF.APClient, name, nil)
+    if not ok or id == nil then return nil end
+    local n = tonumber(id)
+    if not n or n <= 0 then return nil end
+    return id
+end
+
 local function resolve_location_id(name)
     if not AP_REF.APClient or not AP_REF.APClient.get_location_id then return nil end
-    local ok, id = pcall(AP_REF.APClient.get_location_id, AP_REF.APClient, name, nil)
-    if ok then return id end
+    local id = client_location_id(name)
+    if id ~= nil then return id end
+    -- A seed made before a rename knows the check by its old name.
+    local old = Aliases.OLD[name]
+    if old then return client_location_id(old) end
     return nil
 end
 
@@ -666,7 +684,7 @@ end
 -- current), so fall through to the client's own resolver.
 local function location_name_from_id(key)
     local name = AP_LOCATIONS_BY_ID[key]
-    if name then return name end
+    if name then return Aliases.NEW[name] or name end
     if not AP_REF.APClient then return nil end
     local ok, raw = pcall(function()
         return AP_REF.APClient:get_location_name(key, nil)
@@ -674,7 +692,7 @@ local function location_name_from_id(key)
     if not ok or raw == nil then return nil end
     name = Shared.clean_string(raw)
     if name == "" or name == "Unknown" then return nil end
-    return name
+    return Aliases.NEW[name] or name
 end
 
 -- Is the open ledger the one for the room this client is connected to?

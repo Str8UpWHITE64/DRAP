@@ -54,7 +54,7 @@ local CHALLENGES = {
     vehicleKills = {
         label   = "Zombie Vehicle kills",
         targets = { 500, 1000 },
-        location_ids = { "Road Rage - Kill 500 zombies with vehicles", "Kill 1000 zombies by vehicle" },
+        location_ids = { "Road Rage - Kill 500 zombies with vehicles", "Road Warrior - Kill 1,000 zombies with vehicles" },
         -- Not the save's zombieKilledVehicleTotal: that also counts the
         -- bicycle and the skateboard, and is a lifetime total across every
         -- playthrough on the save. VehicleKills counts cars and the
@@ -69,20 +69,20 @@ local CHALLENGES = {
     npcnum = {
         label   = "Total survivors encountered",
         targets = { 10, 50 },
-        location_ids = { "Encounter 10 survivors", "Encounter 50 survivors" },
+        location_ids = { "Meet and Greet - Encounter 10 survivors", "Social Butterfly - Encounter 50 survivors" },
     },
     NpcJoinCount = {
         label   = "Survivors joined (ever)",
         targets = { 48 },
-        location_ids = { "Get 48 survivors to join" },
+        location_ids = { "Pied Piper - Get 48 survivors to join" },
         -- Paul cannot join under Spitter Only, so that mode asks for 47.
         spitter_targets = { 47 },
-        spitter_location_ids = { "Get 47 survivors to join" },
+        spitter_location_ids = { "Pied Piper - Get 47 survivors to join" },
     },
     zombieKill_1Play = {
         label   = "Zombies killed",
         targets = { 1000, 2000, 5000, 10000 },
-        location_ids = { "Zombie Hunter - Kill 1,000 zombies", "Kill 2000 zombies", "Kill 5000 zombies", "Zombie Killer - Kill 10,000 zombies" },
+        location_ids = { "Zombie Hunter - Kill 1,000 zombies", "Zombie Slayer - Kill 2,000 zombies", "Zombie Exterminator - Kill 5,000 zombies", "Zombie Killer - Kill 10,000 zombies" },
         -- The save field only moves on autosave, so these fired on the next
         -- door instead of on the kill (#60). SolidStorage keeps the same
         -- number live; measured 2026-09-24: getZombieKillNum 6 -> 13 -> 35
@@ -155,15 +155,14 @@ local CHALLENGES = {
     PPPhotoCount = {
         label   = "PP stickers photographed (total)",
         targets = { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 },
-        location_ids = { "PP Photo - Photograph 10 PP Stickers", "Photograph 20 PP Stickers", "Photograph 30 PP Stickers", "Photograph 40 PP Stickers", "Photograph 50 PP Stickers", "Photograph 60 PP Stickers", "Photograph 70 PP Stickers", "Photograph 80 PP Stickers", "Photograph 90 PP Stickers", "PP Collector - Photograph all PP Stickers" },
+        location_ids = { "PP Photo - Photograph 10 PP Stickers", "PP Photo II - Photograph 20 PP Stickers", "PP Photo III - Photograph 30 PP Stickers", "PP Photo IV - Photograph 40 PP Stickers", "PP Photo V - Photograph 50 PP Stickers", "PP Photo VI - Photograph 60 PP Stickers", "PP Photo VII - Photograph 70 PP Stickers", "PP Photo VIII - Photograph 80 PP Stickers", "PP Photo IX - Photograph 90 PP Stickers", "PP Collector - Photograph 100 PP Stickers" },
         -- With Extra PP Stickers on, the extras are added to the save's count
-        -- and the milestones run on to 200: "all" moves from 100 to 200 and the
-        -- 100 to 190 ones join.
+        -- and the milestones run on: 110 to 190, then PP Collector II at 200.
+        -- PP Collector stays at 100.
         extra_active = function() return AP and AP.CustomStickers and AP.CustomStickers.is_enabled() end,
         extra_count = function() return AP.CustomStickers.collected_count() end,
-        extra_drop_last = true,
-        extra_targets = { 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200 },
-        extra_location_ids = { "Photograph 100 PP Stickers", "Photograph 110 PP Stickers", "Photograph 120 PP Stickers", "Photograph 130 PP Stickers", "Photograph 140 PP Stickers", "Photograph 150 PP Stickers", "Photograph 160 PP Stickers", "Photograph 170 PP Stickers", "Photograph 180 PP Stickers", "Photograph 190 PP Stickers", "PP Collector - Photograph all PP Stickers" },
+        extra_targets = { 110, 120, 130, 140, 150, 160, 170, 180, 190, 200 },
+        extra_location_ids = { "PP Photo XI - Photograph 110 PP Stickers", "PP Photo XII - Photograph 120 PP Stickers", "PP Photo XIII - Photograph 130 PP Stickers", "PP Photo XIV - Photograph 140 PP Stickers", "PP Photo XV - Photograph 150 PP Stickers", "PP Photo XVI - Photograph 160 PP Stickers", "PP Photo XVII - Photograph 170 PP Stickers", "PP Photo XVIII - Photograph 180 PP Stickers", "PP Photo XIX - Photograph 190 PP Stickers", "PP Collector II - Photograph 200 PP Stickers" },
     },
     NPCJoinMax = {
         label   = "Max survivors escorted at once",

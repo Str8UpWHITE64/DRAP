@@ -76,14 +76,14 @@ end
 -- reachable at all.
 local RESCUE_MILESTONES = { 5, 10, 15, 20, 25, 30, 35, 40, 45, 48 }
 
--- "Get 48 survivors to join" is read from the save's join counter by
+-- "Pied Piper - Get 48 survivors to join" is read from the save's join counter by
 -- ChallengeTracker. Rescuing all 48 means all 48 joined, so the same count
 -- sends it too: a counter that stops short (a join the save never counted)
 -- cannot hold the check back.
-local JOIN_ALL_LOCATION = "Get 48 survivors to join"
+local JOIN_ALL_LOCATION = "Pied Piper - Get 48 survivors to join"
 -- Paul cannot be rescued under Spitter Only, so that mode has 47 to join and
 -- its own check for them.
-local JOIN_ALL_LOCATION_SPITTER = "Get 47 survivors to join"
+local JOIN_ALL_LOCATION_SPITTER = "Pied Piper - Get 47 survivors to join"
 local SPITTER_JOIN_COUNT = 47
 local join_all_logged = false
 
@@ -91,6 +91,14 @@ local join_all_logged = false
 local ACHIEVEMENT_NAMES = {
     ["Rescue 10 survivors"] = "Humanist - Rescue 10 survivors",
     ["Rescue 48 survivors"] = "Saint - Rescue 48 survivors",
+    ["Rescue 5 survivors"] = "Good Samaritan - Rescue 5 survivors",
+    ["Rescue 15 survivors"] = "Lifeguard - Rescue 15 survivors",
+    ["Rescue 20 survivors"] = "Rescuer - Rescue 20 survivors",
+    ["Rescue 25 survivors"] = "Protector - Rescue 25 survivors",
+    ["Rescue 30 survivors"] = "Hero - Rescue 30 survivors",
+    ["Rescue 35 survivors"] = "Guardian - Rescue 35 survivors",
+    ["Rescue 40 survivors"] = "Guardian Angel - Rescue 40 survivors",
+    ["Rescue 45 survivors"] = "Shepherd - Rescue 45 survivors",
 }
 
 local function send_rescue_milestones()

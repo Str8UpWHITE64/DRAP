@@ -14,7 +14,7 @@
 -- Two ways to get the disagreement:
 --   * capacity overflow (list > 64). REFUTED as the field mechanism: the
 --     corrupting save's npcnum was < 50 (its post-reload challenge burst
---     re-fired "Encounter 10 survivors" but not "Encounter 50", and both
+--     re-fired "Meet and Greet - Encounter 10 survivors" but not "Social Butterfly - Encounter 50 survivors", and both
 --     read SolidSave.npcnum). Kept as a hard limit for long lists.
 --   * count/filter mismatch: npcnum counts records the writer then skips.
 --     The engine has an explicit save-eligibility notion

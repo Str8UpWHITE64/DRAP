@@ -741,7 +741,7 @@ class CarKeys(Toggle):
       * Convict Humvee Key — the convicts' vehicle in Leisure Park
 
     For locations that require vehicles, logic is updated to reflect these
-    items. "Kill N zombies by vehicle" checks take any car, and "Jump a
+    items. The vehicle kill checks (Road Rage, Road Warrior) take any car, and "Jump a
     vehicle 50 feet" needs the sedan or the sports car.
 
     If Zombie Kill Tiers is active, the per-area zombie kill checks in

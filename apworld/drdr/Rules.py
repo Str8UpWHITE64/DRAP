@@ -301,9 +301,10 @@ CAMERA_LOCATIONS = frozenset(
     + [_loc.name for _tbl in location_tables.values() for _loc in _tbl
        if _loc.category == DRLocationCategory.CUSTOM_STICKER]
     + [milestone_name(f"Photograph {_n} PP Stickers") for _n in range(10, 100, 10)]
-    + [f"Photograph {_n} PP Stickers" for _n in range(100, 200, 10)]
+    + [milestone_name(f"Photograph {_n} PP Stickers") for _n in range(110, 200, 10)]
+    + ["PP Collector II - Photograph 200 PP Stickers"]
     + [
-        "PP Collector - Photograph all PP Stickers",
+        "PP Collector - Photograph 100 PP Stickers",
         "Portraiture - Photograph 10 survivors",
         "Census Taker - Photograph 30 survivors",
         "Psycho Photo - Photograph 4 psychopaths",
@@ -1545,11 +1546,11 @@ def set_rules(world) -> None:
         world.set_rule(world.multiworld.get_location("Zombie Hunter - Kill 1,000 zombies", world.player), _area_kill_rule("Maintenance Tunnel", 1000))
     else:
         world.set_rule(world.multiworld.get_location("Zombie Hunter - Kill 1,000 zombies", world.player), CanReachRegion("Maintenance Tunnel"))
-    world.set_rule(world.multiworld.get_location("Kill 2000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachLocation("Zombie Hunter - Kill 1,000 zombies")))
-    if "Kill 5000 zombies" not in _dropped:
-        world.set_rule(world.multiworld.get_location("Kill 5000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 2000 zombies")))
+    world.set_rule(world.multiworld.get_location("Zombie Slayer - Kill 2,000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachLocation("Zombie Hunter - Kill 1,000 zombies")))
+    if "Zombie Exterminator - Kill 5,000 zombies" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Zombie Exterminator - Kill 5,000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Zombie Slayer - Kill 2,000 zombies")))
     if "Zombie Killer - Kill 10,000 zombies" not in _dropped:
-        world.set_rule(world.multiworld.get_location("Zombie Killer - Kill 10,000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 5000 zombies"), ending_a_rule))
+        world.set_rule(world.multiworld.get_location("Zombie Killer - Kill 10,000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Zombie Exterminator - Kill 5,000 zombies"), ending_a_rule))
     # Glitched: the distance adds up wherever Frank walks, so getting out of
     # the Security Room and Rooftop is enough.
     world.set_rule(world.multiworld.get_location("Quarter Marathon Runner - Cover a distance of 6.55 miles", world.player), or_glitched(And(CanReachRegion("Leisure Park"), CanReachRegion("Al Fresca Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Food Court"), CanReachRegion("Paradise Plaza"), CanReachRegion("Seon's Food and Stuff"), CanReachRegion("Crislip's Home Saloon"), CanReachRegion("Colby's Movieland")), CanReachRegion("Warehouse")))
@@ -1785,7 +1786,7 @@ def set_rules(world) -> None:
     world.set_rule(world.multiworld.get_location("Reach Level 40!", world.player), CanReachLocation("Reach Level 40"))
     world.set_rule(world.multiworld.get_location("Level Max - Reach level 50", world.player), CanReachLocation("Reach Level 50"))
     world.set_rule(world.multiworld.get_location("Road Rage - Kill 500 zombies with vehicles", world.player), _kill_rule)
-    world.set_rule(world.multiworld.get_location("Kill 1000 zombies by vehicle", world.player), _kill_rule)
+    world.set_rule(world.multiworld.get_location("Road Warrior - Kill 1,000 zombies with vehicles", world.player), _kill_rule)
     if _kent_progressive:
         all_side_scoops = [_s for _s in SURVIVOR_SCOOP_NAMES + PSYCHOPATH_SCOOP_NAMES
                            if _s not in KENT_DAYS]
@@ -1798,16 +1799,16 @@ def set_rules(world) -> None:
     # Joining needs survivors alive and willing to follow, which Psycho does
     # not allow. create_region drops that one, so do not rule it either.
     # Spitter Only has 47 in place of 48: Paul cannot join there.
-    _join_name = ("Get 47 survivors to join" if world.spitter_only
-                  else "Get 48 survivors to join")
+    _join_name = ("Pied Piper - Get 47 survivors to join" if world.spitter_only
+                  else "Pied Piper - Get 48 survivors to join")
     if not world.psycho_mode:
         world.set_rule(world.multiworld.get_location(_join_name, world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Defeat Kent on day 3"), CanReachLocation("Defeat Cliff"), CanReachLocation("Defeat Jo"), CanReachLocation("Defeat Adam"), CanReachLocation("Defeat Sean"), CanReachLocation("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul"), (And(all_side_scoops_rule, ending_a_rule) if world.options.scoop_sanity else True_())))
         world.multiworld.get_location(_join_name, world.player).progress_type = LocationProgressType.EXCLUDED
     # Under ScoopSanity it is set with the rescue ladder below instead.
     if not world.options.scoop_sanity:
-        world.set_rule(world.multiworld.get_location("Encounter 10 survivors", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Defeat Kent on day 3"), CanReachLocation("Defeat Cliff"), CanReachLocation("Defeat Jo"), CanReachLocation("Defeat Adam"), CanReachLocation("Defeat Sean"), CanReachLocation("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul")))
-    world.set_rule(world.multiworld.get_location("Encounter 50 survivors", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Defeat Kent on day 3"), CanReachLocation("Defeat Cliff"), CanReachLocation("Defeat Jo"), CanReachLocation("Defeat Adam"), CanReachLocation("Defeat Sean"), CanReachLocation("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul"), (And(all_side_scoops_rule, ending_a_rule) if world.options.scoop_sanity else True_())))
-    world.multiworld.get_location("Encounter 50 survivors", world.player).progress_type = LocationProgressType.EXCLUDED
+        world.set_rule(world.multiworld.get_location("Meet and Greet - Encounter 10 survivors", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Defeat Kent on day 3"), CanReachLocation("Defeat Cliff"), CanReachLocation("Defeat Jo"), CanReachLocation("Defeat Adam"), CanReachLocation("Defeat Sean"), CanReachLocation("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul")))
+    world.set_rule(world.multiworld.get_location("Social Butterfly - Encounter 50 survivors", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Defeat Kent on day 3"), CanReachLocation("Defeat Cliff"), CanReachLocation("Defeat Jo"), CanReachLocation("Defeat Adam"), CanReachLocation("Defeat Sean"), CanReachLocation("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul"), (And(all_side_scoops_rule, ending_a_rule) if world.options.scoop_sanity else True_())))
+    world.multiworld.get_location("Social Butterfly - Encounter 50 survivors", world.player).progress_type = LocationProgressType.EXCLUDED
     # The rescue ladder, or the kill ladder in its place. Only one of the two
     # sets of locations exists in a seed, and both count to the same numbers.
     if world.psycho_mode:
@@ -1826,7 +1827,7 @@ def set_rules(world) -> None:
                     world.player).progress_type = LocationProgressType.EXCLUDED
         # Every target is met before it is killed.
         if world.options.scoop_sanity:
-            world.set_rule(world.multiworld.get_location("Encounter 10 survivors", world.player),
+            world.set_rule(world.multiworld.get_location("Meet and Greet - Encounter 10 survivors", world.player),
                            AtLeast(10, *_kill_locs))
     else:
         # Paul is not rescuable in Spitter Only, so he cannot count toward
@@ -1844,7 +1845,7 @@ def set_rules(world) -> None:
         # can be met long before the story is done. Every rescue is an
         # encounter first.
         if world.options.scoop_sanity:
-            world.set_rule(world.multiworld.get_location("Encounter 10 survivors", world.player),
+            world.set_rule(world.multiworld.get_location("Meet and Greet - Encounter 10 survivors", world.player),
                            AtLeast(10, *_rescue_locs))
 
     # Photograph 10 / 30 survivors count survivors the way the rescue ladder
@@ -2084,16 +2085,16 @@ def set_rules(world) -> None:
             # Milestone checks
             if name in {
                 "PP Photo - Photograph 10 PP Stickers",
-                "Photograph 20 PP Stickers",
-                "Photograph 30 PP Stickers",
-                "Photograph 40 PP Stickers",
-                "Photograph 50 PP Stickers",
-                "Photograph 60 PP Stickers",
-                "Photograph 70 PP Stickers",
-                "Photograph 80 PP Stickers",
-                "Photograph 90 PP Stickers",
-                "PP Collector - Photograph all PP Stickers",
-            } or re.fullmatch(r"Photograph 1[0-9]0 PP Stickers", name):
+                "PP Photo II - Photograph 20 PP Stickers",
+                "PP Photo III - Photograph 30 PP Stickers",
+                "PP Photo IV - Photograph 40 PP Stickers",
+                "PP Photo V - Photograph 50 PP Stickers",
+                "PP Photo VI - Photograph 60 PP Stickers",
+                "PP Photo VII - Photograph 70 PP Stickers",
+                "PP Photo VIII - Photograph 80 PP Stickers",
+                "PP Photo IX - Photograph 90 PP Stickers",
+                "PP Collector - Photograph 100 PP Stickers",
+            } or re.fullmatch(r"(PP Photo X?[IVX]+ - Photograph 1[1-9]0|PP Collector II - Photograph 200) PP Stickers", name):
                 location.progress_type = LocationProgressType.EXCLUDED
 
     
@@ -2295,18 +2296,18 @@ def set_rules(world) -> None:
             and _loc.name.startswith("Photograph Extra PP Sticker - ")]
 
     _milestones = [
-        (10, "PP Photo - Photograph 10 PP Stickers"), (20, "Photograph 20 PP Stickers"),
-        (30, "Photograph 30 PP Stickers"), (40, "Photograph 40 PP Stickers"),
-        (50, "Photograph 50 PP Stickers"), (60, "Photograph 60 PP Stickers"),
-        (70, "Photograph 70 PP Stickers"), (80, "Photograph 80 PP Stickers"),
-        (90, "Photograph 90 PP Stickers"), (100, "PP Collector - Photograph all PP Stickers"),
+        (10, "PP Photo - Photograph 10 PP Stickers"), (20, "PP Photo II - Photograph 20 PP Stickers"),
+        (30, "PP Photo III - Photograph 30 PP Stickers"), (40, "PP Photo IV - Photograph 40 PP Stickers"),
+        (50, "PP Photo V - Photograph 50 PP Stickers"), (60, "PP Photo VI - Photograph 60 PP Stickers"),
+        (70, "PP Photo VII - Photograph 70 PP Stickers"), (80, "PP Photo VIII - Photograph 80 PP Stickers"),
+        (90, "PP Photo IX - Photograph 90 PP Stickers"), (100, "PP Collector - Photograph 100 PP Stickers"),
     ]
     if world.options.extra_pp_stickers:
-        # "All" means every sticker in the seed, so it moves up to 200 and 100
-        # becomes an ordinary milestone.
-        _milestones = _milestones[:-1] + [
-            (_n, f"Photograph {_n} PP Stickers") for _n in range(100, 200, 10)
-        ] + [(200, "PP Collector - Photograph all PP Stickers")]
+        # PP Collector stays at 100; the extras run on to 190, and PP
+        # Collector II is all 200.
+        _milestones = _milestones + [
+            (_n, milestone_name(f"Photograph {_n} PP Stickers")) for _n in range(110, 200, 10)
+        ] + [(200, "PP Collector II - Photograph 200 PP Stickers")]
     for _n, _name in _milestones:
         world.set_rule(world.multiworld.get_location(_name, world.player),
                       AtLeast(_n, *_sticker_children))

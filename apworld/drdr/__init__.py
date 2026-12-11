@@ -127,14 +127,14 @@ _validate_shared_scoops()
 # allow: the rescue ladder is uncollectable once rescuing fails a scoop, and
 # the escort challenges are impossible once survivors turn hostile.
 PSYCHO_EXCLUDED_LOCATIONS = {
-    "Rescue 5 survivors", "Humanist - Rescue 10 survivors", "Rescue 15 survivors",
-    "Rescue 20 survivors", "Rescue 25 survivors", "Rescue 30 survivors",
-    "Rescue 35 survivors", "Rescue 40 survivors", "Rescue 45 survivors",
+    "Good Samaritan - Rescue 5 survivors", "Humanist - Rescue 10 survivors", "Lifeguard - Rescue 15 survivors",
+    "Rescuer - Rescue 20 survivors", "Protector - Rescue 25 survivors", "Hero - Rescue 30 survivors",
+    "Guardian - Rescue 35 survivors", "Guardian Angel - Rescue 40 survivors", "Shepherd - Rescue 45 survivors",
     "Saint - Rescue 48 survivors",
     "Tour Guide - Escort 8 survivors at once",
     "The Grateful Eight - Escort 8 female survivors at once",
-    "Get 48 survivors to join",
-    "Get 47 survivors to join",
+    "Pied Piper - Get 48 survivors to join",
+    "Pied Piper - Get 47 survivors to join",
     # The reliable 10,000 PP shot is Jeff and Natalie hugging on the rooftop,
     # and under Psycho they are targets, not a couple. No other spot has been
     # confirmed to give it consistently.
@@ -172,8 +172,8 @@ SPITTER_EXCLUDED_LOCATIONS = {
     # 48 rescues means every survivor in the game, and Paul is no longer one
     # of them.
     "Saint - Rescue 48 survivors",
-    # Paul never joins, so only 47 can: "Get 47 survivors to join" stands in.
-    "Get 48 survivors to join",
+    # Paul never joins, so only 47 can: "Pied Piper - Get 47 survivors to join" stands in.
+    "Pied Piper - Get 48 survivors to join",
 }
 
 # The most survivors still rescuable once Paul is out, which caps the Savior
@@ -867,7 +867,7 @@ class DRWorld(World):
                 continue
 
             # The 47-join check exists only where Paul cannot join.
-            if not self.spitter_only and location.name == "Get 47 survivors to join":
+            if not self.spitter_only and location.name == "Pied Piper - Get 47 survivors to join":
                 continue
 
             if location.name in self._blender_dropped_names:
