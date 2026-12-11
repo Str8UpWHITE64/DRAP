@@ -145,7 +145,7 @@ end
 --- is claimed for the player when they then do it themselves: its source
 --- changes, it stays acked, nothing is re-sent. Without this the early
 --- return below kept it "server" for good, so goal counts and scoop
---- completions never saw it -- a collected "Kill 10 Special Forces" left
+--- completions never saw it -- a collected "Legendary Soldier - Defeat 10 Special Forces" left
 --- the soldiers in the mall after the player killed ten and shot the
 --- helicopter down (report 2026-09-20).
 --- @param name string Location name

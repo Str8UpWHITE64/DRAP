@@ -86,8 +86,8 @@ class BlenderItemLogic(Toggle):
     Filler).
 
     Off: no Blender in logic. Universal Tracker still shows a check a Blender
-    can reach as glitched. Kill 100 zombies with an RPG only exists when the
-    goal includes Overtime, and the Blender-only pickups are not added.
+    can reach as glitched. "Rampage - Defeat 100 enemies with a rocket launcher"
+    only exists when the goal includes Overtime, and the Blender-only pickups are not added.
 
     Does not need ItemSanity. With Restricted Item Mode, blending an item that
     has not been sent yet loses the two ingredients.
@@ -519,7 +519,7 @@ class SpecialForcesMode(Choice):
 
     none:      the default. Special Forces will only be present in Overtime.
     item:      an AP item turns them on, and they will be in every area of
-               the mall until you complete both "Kill 10 Special Forces" and
+               the mall until you complete both "Legendary Soldier - Defeat 10 Special Forces" and
                "Hella Copter - Shoot down the Special Forces Helicopter".
                Once those locations are completed, Special Forces will leave.
     permanent: Special Forces will be on for the whole run, from the Jessie
@@ -971,7 +971,7 @@ class ExcludeOverpoweredItems(Toggle):
 class PPStickersFiller(Toggle):
     """
     When enabled, PP stickers and their milestone checks (such as
-    "Photograph 10 PP Stickers") will still exist but will only have filler.
+    "PP Photo - Photograph 10 PP Stickers") will still exist but will only have filler.
 
     This option pairs well with certain Door Randomizer options. If the entire
     mall is accessible from the start, then PP stickers alone will put 108

@@ -74,19 +74,19 @@ local TRACKED_EVENT_IDS = {
     [116] = 'Meet Kent on day 2',
     [117] = "Complete Kent's day 2 photoshoot",
     [113] = 'Meet Kent on day 3',
-    [70]  = 'Kill Kent on day 3',
+    [70]  = 'Defeat Kent on day 3',
     [63]  = 'Watch the convicts kill that poor guy',
     [66]  = 'Meet Cletus',
-    [72]  = 'Kill Cletus',
+    [72]  = 'Defeat Cletus',
     [57]  = 'Meet Cliff',
-    [71]  = 'Kill Cliff',
+    [71]  = 'Defeat Cliff',
     [67]  = 'Witness Sean in Paradise Plaza',
     [58]  = 'Meet Sean',
-    [73]  = 'Kill Sean',
+    [73]  = 'Defeat Sean',
     [59]  = 'Meet Adam',
-    [74]  = 'Kill Adam',
+    [74]  = 'Defeat Adam',
     [60]  = 'Meet Jo',
-    [75]  = 'Kill Jo',
+    [75]  = 'Defeat Jo',
     [61]  = 'Meet Paul',
     [76]  = 'Defeat Paul',
     [64]  = 'Meet the Hall Family',
@@ -107,8 +107,8 @@ local TRACKED_SCQ_IDS = {
     ["0x7F"] = "Witness Special Forces 10pm day 3",
     ["0x7E"] = "Ending A: Solve all of the cases and be on the helipad at 12pm",
     ["0x20"] = "Complete Kent's day 1 photoshoot",
-    ["0x4A"] = 'Kill Roger and Jack (and Thomas if you want) and chat with Wayne',
-    --["0xCA"] = "Find Greg's secret passage",
+    ["0x4A"] = 'Defeat Roger and Jack (and Thomas if you want) and chat with Wayne',
+    --["0xCA"] = "Mall Worker - Find the secret passageway",
 }
 
 -- Read as levels, not edges: the flag is in the save, so a check missed while
@@ -121,10 +121,10 @@ local TRACKED_EVENT_FLAGS = {
     -- coming on means they are down -- 2DAY and 3DAY only ever fire without
     -- ScoopSanity, where the clock still moves. EV_PRISONER_DIE is the
     -- generic death mark and covers the rest.
-    [445]  = 'Kill the convicts',
-    [446]  = 'Kill the convicts',
-    [447]  = 'Kill the convicts',
-    [1299] = 'Kill the convicts',
+    [445]  = 'Defeat the convicts',
+    [446]  = 'Defeat the convicts',
+    [447]  = 'Defeat the convicts',
+    [1299] = 'Defeat the convicts',
 
     -- Inside the tunnel, in the order they are opened: Isabela crawls through
     -- the first gate, opens the second, and the lever raises the last.
@@ -165,11 +165,11 @@ local TRACKED_EVENT_FLAGS = {
     -- save, so reading them as levels sends the kill on the next session.
     -- Left out: Sean (1294), whose death flag ScoopUnlocker clears for the
     -- cult, and Kent (1292), whom KentChain owns.
-    [1293] = 'Kill Cliff',
-    [1295] = 'Kill Adam',
-    [1296] = 'Kill Jo',
+    [1293] = 'Defeat Cliff',
+    [1295] = 'Defeat Adam',
+    [1296] = 'Defeat Jo',
     [1297] = 'Defeat Paul',
-    [1302] = 'Kill Cletus',
+    [1302] = 'Defeat Cletus',
 
     -- The suppressant hand-in. This used to be watched as event id 131, which
     -- was never confirmed and is not this mission.

@@ -40,7 +40,7 @@ local CHALLENGES = {
     PlayerLevel = {
         label   = "Reach Level",
         targets = { 10, 20, 30, 40, 50 },
-        location_ids = { "Reach Level 10!", "Reach Level 20!", "Reach Level 30!", "Reach Level 40!", "Reach max level" },
+        location_ids = { "Reach Level 10!", "Reach Level 20!", "Reach Level 30!", "Reach Level 40!", "Level Max - Reach level 50" },
         -- The save's level only moves on autosave, so these waited for the
         -- next door while the per-level checks went out on the level-up.
         -- LevelTracker reads the same number live.
@@ -54,7 +54,7 @@ local CHALLENGES = {
     vehicleKills = {
         label   = "Zombie Vehicle kills",
         targets = { 500, 1000 },
-        location_ids = { "Kill 500 zombies by vehicle", "Kill 1000 zombies by vehicle" },
+        location_ids = { "Road Rage - Kill 500 zombies with vehicles", "Kill 1000 zombies by vehicle" },
         -- Not the save's zombieKilledVehicleTotal: that also counts the
         -- bicycle and the skateboard, and is a lifetime total across every
         -- playthrough on the save. VehicleKills counts cars and the
@@ -64,7 +64,7 @@ local CHALLENGES = {
     changeClothNum = {
         label   = "Outfit changes",
         targets = { 5, 46 },
-        location_ids = { "Change into 5 new outfits", "Change into 46 new outfits" },
+        location_ids = { "Sharp Dresser - Change into 5 different costumes", "Clothes Horse - Change into every costume" },
     },
     npcnum = {
         label   = "Total survivors encountered",
@@ -82,7 +82,7 @@ local CHALLENGES = {
     zombieKill_1Play = {
         label   = "Zombies killed",
         targets = { 1000, 2000, 5000, 10000 },
-        location_ids = { "Kill 1000 zombies", "Kill 2000 zombies", "Kill 5000 zombies", "Kill 10000 zombies" },
+        location_ids = { "Zombie Hunter - Kill 1,000 zombies", "Kill 2000 zombies", "Kill 5000 zombies", "Zombie Killer - Kill 10,000 zombies" },
         -- The save field only moves on autosave, so these fired on the next
         -- door instead of on the kill (#60). SolidStorage keeps the same
         -- number live; measured 2026-09-24: getZombieKillNum 6 -> 13 -> 35
@@ -94,7 +94,7 @@ local CHALLENGES = {
     secretForceKill = {
         label   = "Special forces killed",
         targets = { 10 },
-        location_ids = { "Kill 10 Special Forces" },
+        location_ids = { "Legendary Soldier - Defeat 10 Special Forces" },
     },
     foodCourtDishFlag = {
         label   = "Food court dishes destroyed",
@@ -104,57 +104,58 @@ local CHALLENGES = {
     firedBulletCount = {
         label   = "Bullets fired",
         targets = { 30, 300 },
-        location_ids = { "Fire 30 bullets", "Fire 300 bullets" },
+        location_ids = { "Taking Aim - Fire 30 bullets", "Bullet Point - Fire 300 bullets" },
     },
     ZombieRideDist = {
         label   = "Zombie ride distance",
         targets = { 1000 },
-        location_ids = { "Ride zombies for 50 feet" },
+        location_ids = { "Zombie Road - Ride zombies for 33 feet" },
     },
     indoorTime = {
         label   = "Indoor time",
         targets = { 300000 },
-        location_ids = { "Spend 12 hours indoors" },
+        location_ids = { "Indoorsman - Spend 12 hours indoors" },
     },
     outdoorTime = {
         label   = "Outdoor time",
         targets = { 300000 },
-        location_ids = { "Spend 12 hours outdoors" },
+        location_ids = { "Outdoorsman - Spend 12 hours outdoors" },
     },
     psychoKillNum = {
         label   = "Psychopaths killed",
-        targets = { 1, 8 },
-        location_ids = { "Kill 1 psychopath", "Kill 8 psychopaths" },
+        targets = { 1, 5, 10 },
+        location_ids = { "Self Defense - Defeat a psychopath", "Peace Keeper - Defeat 5 psychopaths",
+                         "Punisher - Defeat 10 psychopaths" },
     },
     cultKillNum = {
         label   = "Cultists killed",
-        targets = { 50 },
-        location_ids = { "Kill 50 cultists" },
+        targets = { 50, 100 },
+        location_ids = { "Not Interested - Defeat at least 50 cultists", "No, Thank You - Defeat at least 100 cultists" },
     },
     parasolHitNum_1Play = {
         label   = "Parasol hits (1 play)",
         targets = { 10 },
-        location_ids = { "Hit 10 zombies with a parasol" },
+        location_ids = { "Raining Zombies - Knock aside 10 zombies with a parasol" },
     },
     enemyRPGKillNum = {
         label   = "RPG kills",
         targets = { 100 },
-        location_ids = { "Kill 100 zombies with an RPG" },
+        location_ids = { "Rampage - Defeat 100 enemies with a rocket launcher" },
     },
     npcPhotoCount_1Play = {
         label   = "Survivor photos (1 play)",
         targets = { 10, 30 },
-        location_ids = { "Photograph 10 survivors", "Photograph 30 survivors" },
+        location_ids = { "Portraiture - Photograph 10 survivors", "Census Taker - Photograph 30 survivors" },
     },
     psychoPhotoCount_1Play = {
         label   = "Psychopath photos (1 play)",
-        targets = { 8 },
-        location_ids = { "Photograph 8 psychopaths" },
+        targets = { 4, 8 },
+        location_ids = { "Psycho Photo - Photograph 4 psychopaths", "Mad House - Photograph 8 psychopaths" },
     },
     PPPhotoCount = {
         label   = "PP stickers photographed (total)",
         targets = { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 },
-        location_ids = { "Photograph 10 PP Stickers", "Photograph 20 PP Stickers", "Photograph 30 PP Stickers", "Photograph 40 PP Stickers", "Photograph 50 PP Stickers", "Photograph 60 PP Stickers", "Photograph 70 PP Stickers", "Photograph 80 PP Stickers", "Photograph 90 PP Stickers", "Photograph all PP Stickers" },
+        location_ids = { "PP Photo - Photograph 10 PP Stickers", "Photograph 20 PP Stickers", "Photograph 30 PP Stickers", "Photograph 40 PP Stickers", "Photograph 50 PP Stickers", "Photograph 60 PP Stickers", "Photograph 70 PP Stickers", "Photograph 80 PP Stickers", "Photograph 90 PP Stickers", "PP Collector - Photograph all PP Stickers" },
         -- With Extra PP Stickers on, the extras are added to the save's count
         -- and the milestones run on to 200: "all" moves from 100 to 200 and the
         -- 100 to 190 ones join.
@@ -162,17 +163,17 @@ local CHALLENGES = {
         extra_count = function() return AP.CustomStickers.collected_count() end,
         extra_drop_last = true,
         extra_targets = { 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200 },
-        extra_location_ids = { "Photograph 100 PP Stickers", "Photograph 110 PP Stickers", "Photograph 120 PP Stickers", "Photograph 130 PP Stickers", "Photograph 140 PP Stickers", "Photograph 150 PP Stickers", "Photograph 160 PP Stickers", "Photograph 170 PP Stickers", "Photograph 180 PP Stickers", "Photograph 190 PP Stickers", "Photograph all PP Stickers" },
+        extra_location_ids = { "Photograph 100 PP Stickers", "Photograph 110 PP Stickers", "Photograph 120 PP Stickers", "Photograph 130 PP Stickers", "Photograph 140 PP Stickers", "Photograph 150 PP Stickers", "Photograph 160 PP Stickers", "Photograph 170 PP Stickers", "Photograph 180 PP Stickers", "Photograph 190 PP Stickers", "PP Collector - Photograph all PP Stickers" },
     },
     NPCJoinMax = {
         label   = "Max survivors escorted at once",
         targets = { 8 },
-        location_ids = { "Escort 8 survivors at once" },
+        location_ids = { "Tour Guide - Escort 8 survivors at once" },
     },
     FemaleNPCJoinMax = {
         label   = "Max female survivors escorted at once",
         targets = { 8 },
-        location_ids = { "Frank the pimp" },
+        location_ids = { "The Grateful Eight - Escort 8 female survivors at once" },
     },
     NPCProfileMax = {
         label   = "Survivor profiles obtained",
@@ -186,22 +187,22 @@ local CHALLENGES = {
     PhotoPointMax = {
         label   = "Max photo PP in one shot",
         targets = { 10000 },
-        location_ids = { "Get 10000 PP in one photo" },
+        location_ids = { "The Artiste - Score 10,000 PP in one photo" },
     },
     PhotoTargetMax = {
         label   = "Photo targets in one shot",
         targets = { 50 },
-        location_ids = { "Get 50 targets in one photo" },
+        location_ids = { "Group Photo - Get 50 targets in one photo" },
     },
     FallingHeightMax = {
         label   = "Max falling height",
         targets = { 500 },
-        location_ids = { "Fall from a high height" },
+        location_ids = { "Freefall - Drop from 16 feet" },
     },
     StrikeHitMax = {
         label   = "Zombie bowling",
         targets = { 5 },
-        location_ids = { "Bowl over 5 zombies" },
+        location_ids = { "Strike! - Bowl over 5 zombies with one ball" },
     },
     -- The Costume Party achievement's own counter (SolidSave +0x194,
     -- fed by addZombieNoveltyMaskCovered).
@@ -213,17 +214,17 @@ local CHALLENGES = {
     VehicleJumpDistanceMax = {
         label   = "Vehicle jump distance",
         targets = { 1000 },
-        location_ids = { "Jump a vehicle 50 feet" },
+        location_ids = { "Stunt Rider - Jump a vehicle 33 feet" },
     },
     GolfMaxDistance = {
         label   = "Longest golf shot",
         targets = { 10000 },
-        location_ids = { "Hit a golf ball 100 feet" },
+        location_ids = { "Nice Shot! - Hit a golf ball 100 meters" },
     },
     fullMarathonDist = {
         label   = "Full marathon distance traveled",
         targets = { 1054875 },
-        location_ids = { "Walk a quarter marathon" },
+        location_ids = { "Quarter Marathon Runner - Cover a distance of 6.55 miles" },
     },
 }
 
@@ -534,7 +535,7 @@ end
 
 -- Read the current value of a tracked challenge field and report whether
 -- each target threshold has fired. Use when a tracker-driven location
--- (e.g. "Bowl over 5 zombies") didn't fire as expected -- this answers
+-- (e.g. "Strike! - Bowl over 5 zombies with one ball") didn't fire as expected -- this answers
 -- whether the field is being read at all and whether the threshold has
 -- been seen.
 local function dump_challenge(field_name)

@@ -71,7 +71,7 @@ end
 -- something depends on them cooperating.
 --
 -- Greg opens the Paradise <-> Wonderland passage by walking Frank to it, and a
--- hostile Greg can never do that. "Find Greg's secret passage" would become
+-- hostile Greg can never do that. "Mall Worker - Find the secret passageway" would become
 -- uncollectable while logic still believed it reachable, and progression can
 -- be placed there. Once he has shown it (EV_NPC54_GOAL) he has nothing left to
 -- give and is an ordinary target.

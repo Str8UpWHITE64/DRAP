@@ -40,7 +40,7 @@ Music Shuffle is described in [Custom music](MUSIC.md). The goals are described 
 | `exclude_levels_above` | Exclude Levels Above | 30 | Level-ups above this value still exist as checks but are prevented from holding progression items. This setting can be used to limit how much grinding a run may demand. |
 | `exclude_rescues_above` | Exclude Rescues Above | 35 | "Rescue N survivors" checks above this value still exist but will not hold progression items. This option prevents the player from having to rescue every single survivor in the mall to retrieve an important item. |
 | `overtime_checks_filler` | Overtime Checks Filler | false | When enabled, every check in Overtime still exists but will only ever hold filler, so no progression is placed past the point of no return. |
-| `pp_stickers_filler` | PP Stickers Filler | false | When enabled, PP stickers and their milestone checks (such as "Photograph 10 PP Stickers") will still exist but will only have filler. |
+| `pp_stickers_filler` | PP Stickers Filler | false | When enabled, PP stickers and their milestone checks (such as "PP Photo - Photograph 10 PP Stickers") will still exist but will only have filler. |
 | `extra_pp_stickers` | Extra PP Stickers | false | Adds 100 extra PP stickers to the mall in places the vanilla game has none. Photograph them the same way you would a vanilla PP sticker. Each photo is worth only 1 PP. |
 | `door_randomizer` | Door Randomizer | false | When enabled, door connections throughout the mall are randomized depending on the setting chosen below. Each entrance will lead to an unexpected location. |
 | `door_randomizer_mode` | Door Randomizer Mode | paired | `paired` (default) or `chaos`. Chaos gives you every area key at the start. |

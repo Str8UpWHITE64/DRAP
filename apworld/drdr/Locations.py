@@ -240,7 +240,7 @@ location_tables = {
         DRLocationData("Meet Kent on day 2", "Milk", DRLocationCategory.PSYCHO_SCOOP),
         DRLocationData("Complete Kent's day 2 photoshoot", "Milk", DRLocationCategory.PSYCHO_SCOOP),
         DRLocationData("Meet Kent on day 3", "Milk", DRLocationCategory.PSYCHO_SCOOP),
-        DRLocationData("Kill Kent on day 3", "Milk", DRLocationCategory.PSYCHO_SCOOP),
+        DRLocationData("Defeat Kent on day 3", "Milk", DRLocationCategory.PSYCHO_SCOOP),
         DRLocationData("Get grabbed by the raincoats", "Milk", DRLocationCategory.PSYCHO_SCOOP),
 
         # Survivors rescued from Paradise Plaza
@@ -301,7 +301,7 @@ location_tables = {
         DRLocationData("Escort Brad to see Dr Barnaby", "Milk", DRLocationCategory.MAIN_SCOOP),
         DRLocationData("Complete Rescue the Professor", "Milk", DRLocationCategory.MAIN_SCOOP),
         DRLocationData("Meet the Hall Family", "Milk", DRLocationCategory.PSYCHO_SCOOP),
-        DRLocationData("Kill Roger and Jack (and Thomas if you want) and chat with Wayne", "Milk", DRLocationCategory.PSYCHO_SCOOP),
+        DRLocationData("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne", "Milk", DRLocationCategory.PSYCHO_SCOOP),
 
         # Survivors rescued from Entrance Plaza
         DRLocationData("Rescue Bill Brenton", "Milk", DRLocationCategory.SURVIVOR),
@@ -422,7 +422,7 @@ location_tables = {
 
         # Appended rather than filed with the other convict entry above, since
         # ids come from list position.
-        DRLocationData("Kill the convicts", "Milk", DRLocationCategory.PSYCHO_SCOOP),
+        DRLocationData("Defeat the convicts", "Milk", DRLocationCategory.PSYCHO_SCOOP),
         DRLocationData("Kill Sophie Richard", "Milk", DRLocationCategory.KILL_SURVIVOR),
         # Appended: Extra PP Stickers (option extra_pp_stickers).
         DRLocationData("Photograph Extra PP Sticker - Leisure Park - Atomic Billboard", "Orange Juice", DRLocationCategory.CUSTOM_STICKER),
@@ -436,10 +436,10 @@ location_tables = {
         DRLocationData("Meet Paul", "Milk", DRLocationCategory.PSYCHO_SCOOP),
         DRLocationData("Defeat Paul", "Milk", DRLocationCategory.PSYCHO_SCOOP),
         DRLocationData("Meet Adam", "Milk", DRLocationCategory.PSYCHO_SCOOP),
-        DRLocationData("Kill Adam", "Milk", DRLocationCategory.PSYCHO_SCOOP),
+        DRLocationData("Defeat Adam", "Milk", DRLocationCategory.PSYCHO_SCOOP),
         DRLocationData("Meet Jo", "Milk", DRLocationCategory.PSYCHO_SCOOP),
-        DRLocationData("Kill Jo", "Milk", DRLocationCategory.PSYCHO_SCOOP),
-        DRLocationData("Find Greg's secret passage", "Milk", DRLocationCategory.PSYCHO_SCOOP),
+        DRLocationData("Defeat Jo", "Milk", DRLocationCategory.PSYCHO_SCOOP),
+        DRLocationData("Mall Worker - Find the secret passageway", "Milk", DRLocationCategory.PSYCHO_SCOOP),
 
         # Survivors rescued from Wonderland Plaza
         DRLocationData("Rescue Greg Simpson", "Milk", DRLocationCategory.SURVIVOR),
@@ -524,7 +524,7 @@ location_tables = {
         DRLocationData("Save Isabela from the zombie", "Milk", DRLocationCategory.MAIN_SCOOP),
         DRLocationData("Frank sees a sick-ass RC Drone", "Milk", DRLocationCategory.OVERTIME_SCOOP),
         DRLocationData("Meet Cletus", "Milk", DRLocationCategory.PSYCHO_SCOOP),
-        DRLocationData("Kill Cletus", "Milk", DRLocationCategory.PSYCHO_SCOOP),
+        DRLocationData("Defeat Cletus", "Milk", DRLocationCategory.PSYCHO_SCOOP),
 
         # Survivors rescued from North Plaza
         DRLocationData("Rescue David Bailey", "Milk", DRLocationCategory.SURVIVOR),
@@ -648,7 +648,7 @@ location_tables = {
     "Crislip's Home Saloon": [
         # Events in Crislip's Home Saloon
         DRLocationData("Meet Cliff", "Milk", DRLocationCategory.PSYCHO_SCOOP),
-        DRLocationData("Kill Cliff", "Milk", DRLocationCategory.PSYCHO_SCOOP),
+        DRLocationData("Defeat Cliff", "Milk", DRLocationCategory.PSYCHO_SCOOP),
 
         # PP Stickers in Crislip's Home Saloon
         DRLocationData("Photograph PP Sticker 74", "Orange Juice", DRLocationCategory.PP_STICKER),
@@ -662,7 +662,7 @@ location_tables = {
     "Colby's Movieland": [
         # Events in Colby's Movieland
         DRLocationData("Meet Sean", "Milk", DRLocationCategory.PSYCHO_SCOOP),
-        DRLocationData("Kill Sean", "Milk", DRLocationCategory.PSYCHO_SCOOP),
+        DRLocationData("Defeat Sean", "Milk", DRLocationCategory.PSYCHO_SCOOP),
 
         # Survivors rescued from Colby's Movieland
         DRLocationData("Rescue Beth Shrake", "Milk", DRLocationCategory.SURVIVOR),
@@ -852,37 +852,37 @@ location_tables = {
     ],
 
     "Challenges": [
-        DRLocationData("Reach max level", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Level Max - Reach level 50", "Milk", DRLocationCategory.CHALLENGE),
         # DRLocationData("Kill 50 zombies by hand", "Milk", DRLocationCategory.CHALLENGE),
         # DRLocationData("Kill 100 zombies by hand", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Kill 500 zombies by vehicle", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Road Rage - Kill 500 zombies with vehicles", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Kill 1000 zombies by vehicle", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Walk a quarter marathon", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Change into 5 new outfits", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Change into 46 new outfits", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Quarter Marathon Runner - Cover a distance of 6.55 miles", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Sharp Dresser - Change into 5 different costumes", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Clothes Horse - Change into every costume", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Encounter 10 survivors", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Encounter 50 survivors", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Get 48 survivors to join", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Kill 1000 zombies", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Zombie Hunter - Kill 1,000 zombies", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Kill 2000 zombies", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Kill 5000 zombies", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Kill 10000 zombies", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Kill 10 Special Forces", "Milk", DRLocationCategory.SPECIAL_FORCES_SCOOP),
+        DRLocationData("Zombie Killer - Kill 10,000 zombies", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Legendary Soldier - Defeat 10 Special Forces", "Milk", DRLocationCategory.SPECIAL_FORCES_SCOOP),
         DRLocationData("Destroy all of the wall plates in the Food Court", "Milk", DRLocationCategory.PP_BONUS),
-        DRLocationData("Fire 30 bullets", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Fire 300 bullets", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Ride zombies for 50 feet", "Milk", DRLocationCategory.CHALLENGE),
-        # DRLocationData("Spend 12 hours indoors", "Milk", DRLocationCategory.CHALLENGE),
-        # DRLocationData("Spend 12 hours outdoors", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Kill 1 psychopath", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Kill 8 psychopaths", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Kill 50 cultists", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Hit 10 zombies with a parasol", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Kill 100 zombies with an RPG", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Photograph 10 survivors", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Photograph 30 survivors", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Photograph 8 psychopaths", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Photograph 10 PP Stickers", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Taking Aim - Fire 30 bullets", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Bullet Point - Fire 300 bullets", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Zombie Road - Ride zombies for 33 feet", "Milk", DRLocationCategory.CHALLENGE),
+        # DRLocationData("Indoorsman - Spend 12 hours indoors", "Milk", DRLocationCategory.CHALLENGE),
+        # DRLocationData("Outdoorsman - Spend 12 hours outdoors", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Self Defense - Defeat a psychopath", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Peace Keeper - Defeat 5 psychopaths", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Not Interested - Defeat at least 50 cultists", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Raining Zombies - Knock aside 10 zombies with a parasol", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Rampage - Defeat 100 enemies with a rocket launcher", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Portraiture - Photograph 10 survivors", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Census Taker - Photograph 30 survivors", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Mad House - Photograph 8 psychopaths", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("PP Photo - Photograph 10 PP Stickers", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Photograph 20 PP Stickers", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Photograph 30 PP Stickers", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Photograph 40 PP Stickers", "Milk", DRLocationCategory.CHALLENGE),
@@ -891,11 +891,11 @@ location_tables = {
         DRLocationData("Photograph 70 PP Stickers", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Photograph 80 PP Stickers", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Photograph 90 PP Stickers", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Photograph all PP Stickers", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Escort 8 survivors at once", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Frank the pimp", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("PP Collector - Photograph all PP Stickers", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Tour Guide - Escort 8 survivors at once", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("The Grateful Eight - Escort 8 female survivors at once", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Rescue 5 survivors", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Rescue 10 survivors", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Humanist - Rescue 10 survivors", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Rescue 15 survivors", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Rescue 20 survivors", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Rescue 25 survivors", "Milk", DRLocationCategory.CHALLENGE),
@@ -903,17 +903,17 @@ location_tables = {
         DRLocationData("Rescue 35 survivors", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Rescue 40 survivors", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Rescue 45 survivors", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Rescue 48 survivors", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Get 10000 PP in one photo", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Get 50 targets in one photo", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Fall from a high height", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Bowl over 5 zombies", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Jump a vehicle 50 feet", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Hit a golf ball 100 feet", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Saint - Rescue 48 survivors", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("The Artiste - Score 10,000 PP in one photo", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Group Photo - Get 50 targets in one photo", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Freefall - Drop from 16 feet", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Strike! - Bowl over 5 zombies with one ball", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Stunt Rider - Jump a vehicle 33 feet", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Nice Shot! - Hit a golf ball 100 meters", "Milk", DRLocationCategory.CHALLENGE),
         # Appended, never inserted: ids are positional within the table.
         # Both are sphere 0 by way of the Challenges blanket rule.
-        DRLocationData("Welcome to Hell", "Milk", DRLocationCategory.CHALLENGE),
-        DRLocationData("Photojournalist", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Welcome to Hell - Visit the Willamette Parkview Mall", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Photojournalist - Take your first photograph", "Milk", DRLocationCategory.CHALLENGE),
 
         DRLocationData("Kill 5 survivors", "Milk", DRLocationCategory.KILL_SURVIVOR),
         DRLocationData("Kill 10 survivors", "Milk", DRLocationCategory.KILL_SURVIVOR),
@@ -929,7 +929,7 @@ location_tables = {
         # the save's mask counter by ChallengeTracker like the strike.
         DRLocationData("Costume Party - Put novelty masks on 10 zombies", "Milk", DRLocationCategory.CHALLENGE),
         # Appended: the second set of PP sticker milestones, 100 to 190 counting
-        # the extra stickers too, with "Photograph all PP Stickers" moving up
+        # the extra stickers too, with "PP Collector - Photograph all PP Stickers" moving up
         # to 200. Only with the Extra PP Stickers option.
         DRLocationData("Photograph 100 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
         DRLocationData("Photograph 110 PP Stickers", "Milk", DRLocationCategory.CUSTOM_STICKER),
@@ -944,6 +944,14 @@ location_tables = {
         # Appended: Spitter Only takes the place of "Get 48 survivors to join".
         # Paul cannot be rescued there, so 47 is the most that can join.
         DRLocationData("Get 47 survivors to join", "Milk", DRLocationCategory.CHALLENGE),
+        # Appended: the No, Thank You achievement, from the same cult kill counter.
+        DRLocationData("No, Thank You - Defeat at least 100 cultists", "Milk", DRLocationCategory.CHALLENGE),
+        # Appended: the Punisher and Psycho Photo achievements, from the same
+        # psychopath kill and photo counters as their neighbours.
+        DRLocationData("Punisher - Defeat 10 psychopaths", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Psycho Photo - Photograph 4 psychopaths", "Milk", DRLocationCategory.CHALLENGE),
+        # Appended: Zombie Jessie killed in the Security Room, the end of The Facts.
+        DRLocationData("Snuff Shot J - Kill Zombie Jessie", "Milk", DRLocationCategory.MAIN_SCOOP),
     ]
 }
 
@@ -977,6 +985,20 @@ ZOMBIE_KILL_TIERS: Dict[str, Dict[str, List[int]]] = SHARED_ZOMBIE_KILL_TIERS
 # a tier that already has checks that high: 5000 from normal up, 10000 at
 # genocide.
 KILL_MILESTONES = (1000, 2000, 5000, 10000)
+
+# Milestones that are also achievements carry the achievement's name. Code that
+# builds a milestone's name from its number goes through milestone_name().
+ACHIEVEMENT_MILESTONES = {
+    "Kill 1000 zombies": "Zombie Hunter - Kill 1,000 zombies",
+    "Kill 10000 zombies": "Zombie Killer - Kill 10,000 zombies",
+    "Rescue 10 survivors": "Humanist - Rescue 10 survivors",
+    "Photograph 10 PP Stickers": "PP Photo - Photograph 10 PP Stickers",
+    "Rescue 48 survivors": "Saint - Rescue 48 survivors",
+}
+
+
+def milestone_name(plain: str) -> str:
+    return ACHIEVEMENT_MILESTONES.get(plain, plain)
 KILL_MILESTONE_CAPS = {"none": 2000, "easy": 2000, "normal": 5000,
                        "nightmare": 5000, "genocide": 10000}
 
@@ -984,7 +1006,7 @@ KILL_MILESTONE_CAPS = {"none": 2000, "easy": 2000, "normal": 5000,
 def kill_milestone_dropped(tier: str) -> List[str]:
     """Whole-game kill milestone names a tier leaves out."""
     cap = KILL_MILESTONE_CAPS.get(tier, 2000)
-    return [f"Kill {n} zombies" for n in KILL_MILESTONES if n > cap]
+    return [milestone_name(f"Kill {n} zombies") for n in KILL_MILESTONES if n > cap]
 
 
 def zombie_kill_location_name(threshold: int, region: str) -> str:

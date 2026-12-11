@@ -541,7 +541,7 @@ specialty_items = {
     "Shotgun",
     "Sniper Rifle",
     "Submachine Gun",
-    # "Kill 100 zombies with an RPG" in restricted_item_mode: either the RPG
+    # "Rampage - Defeat 100 enemies with a rocket launcher" in restricted_item_mode: either the RPG
     # itself in Overtime, or the two halves the blender turns into one.
     "Rocket Launcher",
     "Mega Buster",
@@ -778,7 +778,7 @@ overpowered_items = {
 # state.has("X", player) for a skill in this set raises FillError because
 # AP only considers progression items when checking accessibility.
 #
-# Zombie Ride: gates "Ride zombies for 50 feet" challenge.
+# Zombie Ride: gates "Zombie Road - Ride zombies for 33 feet" challenge.
 progression_skills = {
     "Zombie Ride",
 }
@@ -926,7 +926,7 @@ def BuildItemPool(random, count, options, excluded_scoop_names=(),
     remaining_count = remaining_count - 1
     included_itemcount = included_itemcount + 1
 
-    # Both camera books gate "Get 10000 PP in one photo", so each has to exist.
+    # Both camera books gate "The Artiste - Score 10,000 PP in one photo", so each has to exist.
     for _book in ("Book [Camera 1]", "Book [Camera 2]"):
         item_pool.append(item_dictionary[_book])
         remaining_count = remaining_count - 1

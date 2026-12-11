@@ -35,8 +35,8 @@ local UNLOCK_SIG = "Unlock(app.solid.gamemastering.ChallengeManager.Challenge, "
 -- int: the values are resolved from the enum at load so a game patch that
 -- renumbers them can't silently point a check at the wrong achievement.
 local ACHIEVEMENT_LOCATIONS = {
-    WelcomeToHell   = "Welcome to Hell",
-    PhotoJournalist = "Photojournalist",
+    WelcomeToHell   = "Welcome to Hell - Visit the Willamette Parkview Mall",
+    PhotoJournalist = "Photojournalist - Take your first photograph",
     -- Shooting down the Special Forces helicopter in Overtime. It has to come
     -- through here: its CheckEventFlag is 129, the same flag "See the crashed
     -- helicopter" uses, so watching the flag would fire both checks at once.

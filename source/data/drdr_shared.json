@@ -3934,7 +3934,7 @@
         "Cheryl Jones",
         "Beth Shrake"
       ],
-      "completion_event": "Kill Sean",
+      "completion_event": "Defeat Sean",
       "disp_flag": 2511,
       "guide": {
         "scq_no": 36,
@@ -3961,7 +3961,7 @@
         "Kelly Carpenter",
         "Janet Star"
       ],
-      "completion_event": "Kill Jo",
+      "completion_event": "Defeat Jo",
       "disp_flag": 2513,
       "guide": {
         "scq_no": 38,
@@ -3988,7 +3988,7 @@
       "npcs": [
         "Cletus"
       ],
-      "completion_event": "Kill Cletus",
+      "completion_event": "Defeat Cletus",
       "clear_on_complete": true
     },
     {
@@ -4053,7 +4053,7 @@
         "Jack Hall",
         "Thomas Hall"
       ],
-      "completion_event": "Kill Roger and Jack (and Thomas if you want) and chat with Wayne",
+      "completion_event": "Defeat Roger and Jack (and Thomas if you want) and chat with Wayne",
       "disp_flag": 2526,
       "guide": {
         "scq_no": 74,
@@ -4074,7 +4074,7 @@
         "Adam",
         "Greg Simpson"
       ],
-      "completion_event": "Kill Adam",
+      "completion_event": "Defeat Adam",
       "disp_flag": 2512,
       "guide": {
         "scq_no": 37,
@@ -4128,7 +4128,7 @@
         "Kent Day 3",
         "Tad Hawthorne"
       ],
-      "completion_event": "Kill Kent on day 3",
+      "completion_event": "Defeat Kent on day 3",
       "disp_flag": 2509,
       "disp_end_flag": 1155,
       "engine_owns_box": true,
@@ -4202,7 +4202,7 @@
         "Barbara Patterson",
         "Rich Atkins"
       ],
-      "completion_event": "Kill Cliff",
+      "completion_event": "Defeat Cliff",
       "disp_flag": 2510,
       "guide": {
         "scq_no": 35,
@@ -4229,7 +4229,7 @@
       "keep_completed_on_new_game": true,
       "npcs": [],
       "completion_events": [
-        "Kill 10 Special Forces",
+        "Legendary Soldier - Defeat 10 Special Forces",
         "Hella Copter - Shoot down the Special Forces Helicopter"
       ],
       "description": {
@@ -4313,12 +4313,12 @@
     },
     {
       "flag": 1292,
-      "event": "Kill Kent on day 3",
+      "event": "Defeat Kent on day 3",
       "scoop": "Photographer's Pride"
     },
     {
       "flag": 1352,
-      "event": "Find Greg's secret passage"
+      "event": "Mall Worker - Find the secret passageway"
     },
     {
       "flag": 2192,
@@ -5176,13 +5176,13 @@
     {"location_name": "Pick up Book [Recycling]", "item_numbers": [176], "regions": ["North Plaza"]},
     {"location_name": "Pick up Book [Skateboarding]", "item_numbers": [281], "regions": ["Wonderland Plaza"]},
     {"location_name": "Pick up Book [Sports]", "item_numbers": [275], "regions": ["Paradise Plaza"]},
-    {"location_name": "Pick up Book [Survival]", "item_numbers": [56], "regions": ["North Plaza"], "requires_locations": ["Kill Cliff"]},
+    {"location_name": "Pick up Book [Survival]", "item_numbers": [56], "regions": ["North Plaza"], "requires_locations": ["Defeat Cliff"]},
     {"location_name": "Pick up Book [Toy Modding]", "item_numbers": [170], "regions": ["Wonderland Plaza"]},
     {"location_name": "Pick up Book [Travel]", "item_numbers": [277], "regions": ["Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Book [Wartime Photography]", "item_numbers": [282], "regions": ["Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Book [Weekly Photo Magazine]", "item_numbers": [283], "regions": ["Paradise Plaza"]},
     {"location_name": "Pick up Book [World News]", "item_numbers": [285], "regions": ["Entrance Plaza Storefronts"]},
-    {"location_name": "Pick up Book [Wrestling]", "item_numbers": [155], "regions": ["North Plaza"], "requires_locations": ["Kill Cliff"]},
+    {"location_name": "Pick up Book [Wrestling]", "item_numbers": [155], "regions": ["North Plaza"], "requires_locations": ["Defeat Cliff"]},
     {"location_name": "Pick up Boomerang", "item_numbers": [137], "regions": ["Paradise Plaza", "Leisure Park", "Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Bowling Ball", "item_numbers": [71], "regions": ["Paradise Plaza", "North Plaza", "Wonderland Plaza"]},
     {"location_name": "Pick up Bucket", "item_numbers": [138], "regions": ["Rooftop", "Warehouse", "Paradise Plaza", "Colby's Movieland", "North Plaza", "Crislip's Home Saloon", "Al Fresca Plaza", "Seon's Food and Stuff", "Meat Processing Area"]},
@@ -5320,16 +5320,16 @@
     {"location_name": "Pick up Mannequin Female Left Arm", "item_numbers": [92], "regions": ["Warehouse", "Colby's Movieland", "North Plaza"]},
     {"location_name": "Pick up Mannequin Female Right Leg", "item_numbers": [93], "regions": ["Warehouse", "Colby's Movieland", "North Plaza"]},
     {"location_name": "Pick up Mannequin Female Left Leg", "item_numbers": [94], "regions": ["Warehouse", "Colby's Movieland", "North Plaza"]},
-    {"location_name": "Pick up Machete", "item_numbers": [189], "regions": [], "requires_locations": ["Kill Cliff"]},
+    {"location_name": "Pick up Machete", "item_numbers": [189], "regions": [], "requires_locations": ["Defeat Cliff"]},
     {"location_name": "Pick up Real Mega Buster", "item_numbers": [58], "regions": [], "requires_items": ["Real Mega Buster"]},
-    {"location_name": "Pick up Small Chainsaw", "item_numbers": [127], "regions": [], "requires_locations": ["Kill Adam"]},
+    {"location_name": "Pick up Small Chainsaw", "item_numbers": [127], "regions": [], "requires_locations": ["Defeat Adam"]},
     {"location_name": "Pick up Queen", "item_numbers": [69], "regions": ["Paradise Plaza", "Colby's Movieland", "Leisure Park", "North Plaza", "Crislip's Home Saloon", "Food Court", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza", "Seon's Food and Stuff", "Maintenance Tunnel", "Warehouse"], "requires_items": ["Queen"]},
     {"location_name": "Pick up Book [Camera 2]", "item_numbers": [47], "regions": ["Paradise Plaza After Kent"]},
     {"location_name": "Pick up Small Fern", "item_numbers": [57], "regions": ["Paradise Plaza", "Wonderland Plaza", "Al Fresca Plaza", "Entrance Plaza Storefronts"]},
     {"location_name": "Pick up Tall Bushy Plant", "item_numbers": [100], "regions": ["Paradise Plaza", "Wonderland Plaza"]},
     {"location_name": "Pick up Machine Gun", "item_numbers": [134], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
     {"location_name": "Pick up Rocket Launcher", "item_numbers": [157], "regions": ["Paradise Plaza", "Entrance Plaza"], "requires_locations": ["Get bit!"], "overtime_only": true},
-    {"location_name": "Pick up Heavy Machine Gun", "item_numbers": [265], "regions": [], "requires_locations": ["Kill the convicts"]},
+    {"location_name": "Pick up Heavy Machine Gun", "item_numbers": [265], "regions": [], "requires_locations": ["Defeat the convicts"]},
     {"location_name": "Pick up Molotov Cocktail", "item_numbers": [190], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
     {"location_name": "Pick up Juice [Fleetfoot]", "item_numbers": [302], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},
     {"location_name": "Pick up Juice [Randomizer]", "item_numbers": [303], "regions": ["Paradise Plaza", "Colby's Movieland", "Al Fresca Plaza", "Food Court"], "blender_only": true},

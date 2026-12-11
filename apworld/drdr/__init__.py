@@ -127,18 +127,18 @@ _validate_shared_scoops()
 # allow: the rescue ladder is uncollectable once rescuing fails a scoop, and
 # the escort challenges are impossible once survivors turn hostile.
 PSYCHO_EXCLUDED_LOCATIONS = {
-    "Rescue 5 survivors", "Rescue 10 survivors", "Rescue 15 survivors",
+    "Rescue 5 survivors", "Humanist - Rescue 10 survivors", "Rescue 15 survivors",
     "Rescue 20 survivors", "Rescue 25 survivors", "Rescue 30 survivors",
     "Rescue 35 survivors", "Rescue 40 survivors", "Rescue 45 survivors",
-    "Rescue 48 survivors",
-    "Escort 8 survivors at once",
-    "Frank the pimp",
+    "Saint - Rescue 48 survivors",
+    "Tour Guide - Escort 8 survivors at once",
+    "The Grateful Eight - Escort 8 female survivors at once",
     "Get 48 survivors to join",
     "Get 47 survivors to join",
     # The reliable 10,000 PP shot is Jeff and Natalie hugging on the rooftop,
     # and under Psycho they are targets, not a couple. No other spot has been
     # confirmed to give it consistently.
-    "Get 10000 PP in one photo",
+    "The Artiste - Score 10,000 PP in one photo",
 }
 
 # Checks that need something in Frank's hands. Spitter Only takes every weapon
@@ -146,13 +146,13 @@ PSYCHO_EXCLUDED_LOCATIONS = {
 # so none of these can be finished however long the player spits.
 SPITTER_EXCLUDED_LOCATIONS = {
     # Swinging or firing something.
-    "Fire 30 bullets",
-    "Fire 300 bullets",
-    "Bowl over 5 zombies",
+    "Taking Aim - Fire 30 bullets",
+    "Bullet Point - Fire 300 bullets",
+    "Strike! - Bowl over 5 zombies with one ball",
     "Costume Party - Put novelty masks on 10 zombies",
-    "Hit a golf ball 100 feet",
-    "Hit 10 zombies with a parasol",
-    "Kill 100 zombies with an RPG",
+    "Nice Shot! - Hit a golf ball 100 meters",
+    "Raining Zombies - Knock aside 10 zombies with a parasol",
+    "Rampage - Defeat 100 enemies with a rocket launcher",
     # A pan has to go on the burner.
     "Heat a pan on the Stove in Colombian Roastmasters - Paradise Plaza",
     "Heat a pan on the Stove in Jill's Sandwiches",
@@ -171,7 +171,7 @@ SPITTER_EXCLUDED_LOCATIONS = {
     "Rescue Paul Carson",
     # 48 rescues means every survivor in the game, and Paul is no longer one
     # of them.
-    "Rescue 48 survivors",
+    "Saint - Rescue 48 survivors",
     # Paul never joins, so only 47 can: "Get 47 survivors to join" stands in.
     "Get 48 survivors to join",
 }
@@ -386,12 +386,12 @@ class DRWorld(World):
             {"Pick up " + _n for _n in item_sanity_dropped_items(
                 self.options, self.main_scoops_enabled)}
             if self.item_sanity else set())
-        # Kill 100 zombies with an RPG: without Blender Item Logic the
+        # Rampage (100 kills with a rocket launcher): without Blender Item Logic the
         # launcher only comes from Overtime, so a goal without it drops the
         # check.
         self.blender_item_logic = blender_item_logic(self.options)
         self._blender_dropped_names = (
-            {"Kill 100 zombies with an RPG"}
+            {"Rampage - Defeat 100 enemies with a rocket launcher"}
             if not self.blender_item_logic and self.options.goal.value != 0 else set())
 
         # PP-bonus entries whose requires_location predecessor isn't enabled
@@ -793,7 +793,7 @@ class DRWorld(World):
 
     # All "Kill <name>" survivor locations, for the Psycho goal's access rule
     # and its milestones. Taken from the KILL_SURVIVOR category rather than a
-    # name prefix -- "Kill Adam", "Kill 1000 zombies" and the rest share it.
+    # name prefix -- "Defeat Adam", "Zombie Hunter - Kill 1,000 zombies" and the rest share it.
     ALL_KILL_LOCATIONS = [
         loc.name
         for region_locs in location_tables.values()
@@ -853,6 +853,13 @@ class DRWorld(World):
             # category does not take them with it, and the escort challenges
             # cannot be done at all once survivors turn hostile.
             if self.psycho_mode and location.name in PSYCHO_EXCLUDED_LOCATIONS:
+                continue
+
+            # The Savior and Psycho goals end the run on their own count, and
+            # their endings write Zombie Jessie's death without a fight, so
+            # Snuff Shot J can never be sent there.
+            if (location.name == "Snuff Shot J - Kill Zombie Jessie"
+                    and self.options.goal.value in (2, 4)):
                 continue
 
             # Spitting cannot fire a gun or bowl a strike.
@@ -1041,7 +1048,7 @@ class DRWorld(World):
             # both with it -- so state.has must see them either way.
             item_classification = ItemClassification.progression
         elif name in ("Book [Camera 1]", "Book [Camera 2]"):
-            # "Get 10000 PP in one photo" needs both, in every mode.
+            # "The Artiste - Score 10,000 PP in one photo" needs both, in every mode.
             item_classification = ItemClassification.progression
         elif name == "Book [Blender Manual]":
             # Every Blender route goes through it, normal or glitched, so

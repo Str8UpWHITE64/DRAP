@@ -70,6 +70,8 @@ local SIMONE_BOX = {
 }
 
 local time_skips_fired = {}
+-- Snuff Shot J goes out once per session; the bridge dedupes across sessions.
+local snuff_shot_j_sent = false
 
 -- Scoop definitions come from drdr_shared.json (schema v2), the same file the
 -- Python generation side derives its scoop tables from (names validated
@@ -1507,6 +1509,20 @@ local function install_hooks()
                     end
                 end
 
+                -- Zombie Jessie dead (every seed, not just ScoopSanity). A goal
+                -- ending writes this flag itself without a fight, so only a
+                -- write with no ending in flight is the player's kill.
+                if flag_id == 1311 and not snuff_shot_j_sent then
+                    local ok_e, Ending = pcall(require, "DRAP/effects/EndingSequence")
+                    local ending = ok_e and Ending and ((Ending.is_pending and Ending.is_pending())
+                        or (Ending.is_jumping and Ending.is_jumping()))
+                    if not ending then
+                        snuff_shot_j_sent = true
+                        pending_checks[#pending_checks + 1] = {
+                            "Snuff Shot J - Kill Zombie Jessie", flag_id, nil }
+                    end
+                end
+
                 -- ScoopSanity-only: flag triggers, time skips, and controlled flag suppression
                 if scoop_sanity_enabled then
                     -- Applied on the frame, not here: the title-menu Overtime
@@ -1741,7 +1757,7 @@ local function apply_unlock_writes(scoop_name, scoop)
         -- The Cult arriving after Sean is dead: its scoop start (787) and the
         -- cult spawn flag (811) would start the cult all over again, which is
         -- what a player with Cult Limited saw after killing Sean (report,
-        -- 2026-09-19 log: The Cult received ten minutes after Kill Sean).
+        -- 2026-09-19 log: The Cult received ten minutes after Defeat Sean).
         -- Jennifer Gorman still has to be rescuable, so only her own start
         -- flag goes on. 2699 is hers by the scoops' layout: each cult scoop
         -- is scoop start + 811 + one start per survivor, and A Strange
@@ -2285,6 +2301,7 @@ end
 
 function M.reset_all()
     time_skips_fired = {}
+    snuff_shot_j_sent = false
     pending_world_unlocks = {}
     pending_brad_unlocks = {}
     pending_area_unlocks = {}

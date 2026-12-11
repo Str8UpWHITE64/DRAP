@@ -156,7 +156,7 @@ function M.blocked_by_mains(name) return side_blocked_by[name] end
 -- scoop changes -- everything downstream of is_failed stays as it is.
 function M.is_failed(name)
     -- Survivor scoops only. A Psychopath scoop completes by killing the
-    -- psycho ("Kill Cliff"), so its hostages all dying leaves the check
+    -- psycho ("Defeat Cliff"), so its hostages all dying leaves the check
     -- perfectly winnable and must not resolve it. That holds in Psycho Mode
     -- too -- the psycho is still the objective there.
     local d = cfg.scoop_data[name]

@@ -87,6 +87,12 @@ local JOIN_ALL_LOCATION_SPITTER = "Get 47 survivors to join"
 local SPITTER_JOIN_COUNT = 47
 local join_all_logged = false
 
+-- A milestone that is also an achievement is sent under the achievement's name.
+local ACHIEVEMENT_NAMES = {
+    ["Rescue 10 survivors"] = "Humanist - Rescue 10 survivors",
+    ["Rescue 48 survivors"] = "Saint - Rescue 48 survivors",
+}
+
 local function send_rescue_milestones()
     if not (AP and AP.AP_BRIDGE and AP.AP_BRIDGE.check) then return end
     local n = count_rescued()
@@ -94,8 +100,8 @@ local function send_rescue_milestones()
         if n >= threshold then
             -- The bridge dedupes, so re-sending a met milestone is free. That
             -- is what makes this safe to run on reapply as well as on rescue.
-            pcall(AP.AP_BRIDGE.check,
-                string.format("Rescue %d survivors", threshold))
+            local name = string.format("Rescue %d survivors", threshold)
+            pcall(AP.AP_BRIDGE.check, ACHIEVEMENT_NAMES[name] or name)
         end
     end
     local spitter = AP.SpitterOnlyEnabled == true

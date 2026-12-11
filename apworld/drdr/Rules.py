@@ -17,7 +17,7 @@ from rule_builder.rules import (
 )
 
 from .DoorRandomization import AREA_NAMES, EMBEDDED_DOOR_DATA
-from .Locations import (DRLocationCategory, location_tables,
+from .Locations import (DRLocationCategory, location_tables, milestone_name,
                         ZOMBIE_KILL_REGION_OF, ZOMBIE_KILL_TIERS, SURVIVOR_MILESTONES,
                         kill_sanity_location_name, ITEM_SANITY_REGIONS,
                         ITEM_SANITY_REQUIRES_LOCATIONS, ITEM_SANITY_REQUIRES_ITEMS)
@@ -70,7 +70,7 @@ PSYCHOPATH_SCOOP_NAMES = [
 ]
 
 # Survivor counts per scoop: (total_survivors, female_survivors)
-# Used by ScoopSanity logic for "Escort 8 survivors at once" and "Frank the pimp"
+# Used by ScoopSanity logic for "Tour Guide - Escort 8 survivors at once" and "The Grateful Eight - Escort 8 female survivors at once"
 # Excludes Kent chain (Tad requires 3 scoops) and free survivors (Bill, Jeff, Natalie)
 SCOOP_SURVIVOR_COUNTS = {
     # Survivor scoops
@@ -186,7 +186,7 @@ KILL_WEAPONS = {
     "Entrance Plaza":        [["Submachine Gun"], ["Hunting Knife"], ["Katana"]],
     "Food Court":            [["Submachine Gun"]],
     "Wonderland Plaza":      [["Hunting Knife"], ["Handgun"],
-                              ["loc:Kill Adam", "Small Chainsaw"]],
+                              ["loc:Defeat Adam", "Small Chainsaw"]],
     "North Plaza":           [["Katana"], ["Hunting Knife"], ["Shotgun"],
                               ["Handgun"]],
     # Leisure Park has no SMG of its own, so it needs the item AND somewhere
@@ -197,7 +197,7 @@ KILL_WEAPONS = {
     "Maintenance Tunnel":    [["Submachine Gun"]],
     "Seon's Food and Stuff": [["Hunting Knife", "Queen"]],
     "Crislip's Home Saloon": [["Fire Axe", "Queen"],
-                              ["loc:Kill Cliff", "Machete"]],
+                              ["loc:Defeat Cliff", "Machete"]],
     "Colby's Movieland":     [["Baseball Bat", "Queen"],
                               ["Nightstick", "Queen"]],
     # The Warehouse stocks a Hunting Knife and a Nightstick but no handgun,
@@ -300,16 +300,17 @@ CAMERA_LOCATIONS = frozenset(
     [f"Photograph PP Sticker {_n}" for _n in range(1, 101)]
     + [_loc.name for _tbl in location_tables.values() for _loc in _tbl
        if _loc.category == DRLocationCategory.CUSTOM_STICKER]
-    + [f"Photograph {_n} PP Stickers" for _n in range(10, 100, 10)]
+    + [milestone_name(f"Photograph {_n} PP Stickers") for _n in range(10, 100, 10)]
     + [f"Photograph {_n} PP Stickers" for _n in range(100, 200, 10)]
     + [
-        "Photograph all PP Stickers",
-        "Photograph 10 survivors",
-        "Photograph 30 survivors",
-        "Photograph 8 psychopaths",
-        "Get 10000 PP in one photo",
-        "Get 50 targets in one photo",
-        "Photojournalist",
+        "PP Collector - Photograph all PP Stickers",
+        "Portraiture - Photograph 10 survivors",
+        "Census Taker - Photograph 30 survivors",
+        "Psycho Photo - Photograph 4 psychopaths",
+        "Mad House - Photograph 8 psychopaths",
+        "The Artiste - Score 10,000 PP in one photo",
+        "Group Photo - Get 50 targets in one photo",
+        "Photojournalist - Take your first photograph",
         "Meet Kent on day 1",
         "Complete Kent's day 1 photoshoot",
         "Meet Kent on day 2",
@@ -791,7 +792,7 @@ def set_rules(world) -> None:
                       _door("Crislip's Home Saloon Key", "Crislip's Home Saloon - North Plaza Key"))
 
         # Split Keys gives the passage a key of its own on top of the scoop.
-        _greg = CanReachLocation("Kill Adam")
+        _greg = CanReachLocation("Defeat Adam")
         if world.options.split_keys:
             _greg = And(_greg, Has("Paradise Plaza - Wonderland Plaza Key"))
         world.set_rule(world.multiworld.get_entrance("Paradise Plaza -> Wonderland Plaza", world.player), _greg)
@@ -873,7 +874,7 @@ def set_rules(world) -> None:
         # Greg's passage isn't in the door table, so the shuffle leaves it
         # where it is and it keeps its scoop gate -- unless a shuffled door
         # joins the same two areas. They then share one entrance, and the
-        # door needs only the key: gating it on Kill Adam, who is in
+        # door needs only the key: gating it on Defeat Adam, who is in
         # Wonderland, locked a seed whose only way into Wonderland was that
         # door.
         for _from, _to in (("Paradise Plaza", "Wonderland Plaza"),
@@ -881,7 +882,7 @@ def set_rules(world) -> None:
             if (_from, _to) in world.door_joined_pairs:
                 continue
             world.set_rule(world.multiworld.get_entrance(f"{_from} -> {_to}", world.player),
-                          _dest_key(_to, CanReachLocation("Kill Adam")))
+                          _dest_key(_to, CanReachLocation("Defeat Adam")))
 
         # The Security Room <-> Entrance Plaza doors are barricaded until the
         # Jessie cutscene plays, and under ScoopSanity they are the only way
@@ -1062,10 +1063,10 @@ def set_rules(world) -> None:
         # theater ask).
         _after_sean = (Has("A Strange Group") if world.options.scoop_sanity else
                        And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"),
-                           CanReachLocation("Kill Sean")))
+                           CanReachLocation("Defeat Sean")))
         # Kent's day 3 is done (the kill check carries its scoop item or
         # time keys).
-        _after_kent = CanReachLocation("Kill Kent on day 3")
+        _after_kent = CanReachLocation("Defeat Kent on day 3")
         _items_needed = item_sanity_items_needed(world.options)
         # Items this seed has no source for but a Blender (the check only
         # exists then with Blender Item Logic, see item_sanity_dropped_items).
@@ -1174,7 +1175,7 @@ def set_rules(world) -> None:
     # the slider turns itself off, and why there is no separate toggle.
     if rescue_threshold < 48:
         for location in world.multiworld.get_locations(world.player):
-            match = re.fullmatch(r"Rescue (\d+) survivors", location.name)
+            match = re.fullmatch(r"(?:.* - )?Rescue (\d+) survivors", location.name)
             if match and int(match.group(1)) > rescue_threshold:
                 location.progress_type = LocationProgressType.EXCLUDED
 
@@ -1194,7 +1195,7 @@ def set_rules(world) -> None:
                 if int(match.group(1)) > threshold:
                     location.progress_type = LocationProgressType.EXCLUDED
 
-            elif name == "Reach max level":
+            elif name == "Level Max - Reach level 50":
                 # Level 50 under a name with no digits in it, so it never
                 # matched the regex. It used to sit inside the branch above
                 # and could not be reached at all, which left it collectable
@@ -1307,6 +1308,10 @@ def set_rules(world) -> None:
             world.set_rule(world.multiworld.get_location("Witness Special Forces 10pm day 3", world.player), CanReachLocation("Complete Memories"))
 
         world.set_rule(world.multiworld.get_location("Ending A: Solve all of the cases and be on the helipad at 12pm", world.player), And(CanReachLocation("Complete Memories"), CanReachRegion("Heliport"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), Has("DAY4_12_PM")))
+        # Zombie Jessie waits in the Security Room once every case is done.
+        if world.options.goal.value not in (2, 4):  # not Savior or Psycho
+            world.set_rule(world.multiworld.get_location("Snuff Shot J - Kill Zombie Jessie", world.player),
+                           And(CanReachLocation("Complete Memories"), CanReachRegion("Security Room")))
 
     # Overtime rules only apply when goal is Ending S
     if world.options.goal.value == 0:
@@ -1390,7 +1395,7 @@ def set_rules(world) -> None:
 
         world.set_rule(world.multiworld.get_location("Ending S: Beat up Brock with your bare fists!", world.player), CanReachLocation("Fight a tank and win"))
 
-        world.set_rule(world.multiworld.get_location("Kill 10 Special Forces", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY3_11_AM"), CanReachLocation("Get bit!"), CanReachLocation("Ending A: Solve all of the cases and be on the helipad at 12pm")))
+        world.set_rule(world.multiworld.get_location("Legendary Soldier - Defeat 10 Special Forces", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY3_11_AM"), CanReachLocation("Get bit!"), CanReachLocation("Ending A: Solve all of the cases and be on the helipad at 12pm")))
 
 
     # ScoopSanity: gate every event of every scoop uniformly on item
@@ -1461,7 +1466,7 @@ def set_rules(world) -> None:
     world.set_rule(_survivor_location(world, "Rescue Pamela Tompkins"), And(CanReachRegion("Paradise Plaza"), (Has("Twin Sisters") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), CanReachLocation(_survivor_name(world, "Rescue Ross Folk")), CanReachLocation(_survivor_name(world, "Rescue Tonya Waters"))))))
     world.set_rule(_survivor_location(world, "Rescue Ronald Shiner"), And(CanReachRegion("Paradise Plaza"), (Has("Orange Juice") if _escort_item_gate else True_()), (Has("Restaurant Man") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
     world.set_rule(_survivor_location(world, "Rescue Jennifer Gorman"), And(CanReachRegion("Paradise Plaza"), (Has("The Cult") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
-    world.set_rule(_survivor_location(world, "Rescue Tad Hawthorne"), And(CanReachRegion("Paradise Plaza"), CanReachLocation("Kill Kent on day 3"), (_kent_day("Photographer's Pride") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM")))))
+    world.set_rule(_survivor_location(world, "Rescue Tad Hawthorne"), And(CanReachRegion("Paradise Plaza"), CanReachLocation("Defeat Kent on day 3"), (_kent_day("Photographer's Pride") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM")))))
     world.set_rule(_survivor_location(world, "Rescue Simone Ravendark"), And(CanReachRegion("Paradise Plaza"), (Has("A Woman in Despair") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Complete Santa Cabeza")))))
 
     # Survivors in Leisure Park
@@ -1492,17 +1497,17 @@ def set_rules(world) -> None:
     # The rescue needs both areas and the split key because he has to be escorted; a kill does not. The passage check
     # asks for neither, so asking for them here shut the kill out while the passage was already in logic.
     if getattr(world, "psycho_mode", False):
-        world.set_rule(_survivor_location(world, "Rescue Greg Simpson"), CanReachLocation("Find Greg's secret passage"))
+        world.set_rule(_survivor_location(world, "Rescue Greg Simpson"), CanReachLocation("Mall Worker - Find the secret passageway"))
     else:
-        world.set_rule(_survivor_location(world, "Rescue Greg Simpson"), And(CanReachRegion("Wonderland Plaza"), CanReachRegion("Paradise Plaza"), CanReachLocation("Kill Adam"), (Has("Paradise Plaza - Wonderland Plaza Key") if world.options.split_keys else True_())))
+        world.set_rule(_survivor_location(world, "Rescue Greg Simpson"), And(CanReachRegion("Wonderland Plaza"), CanReachRegion("Paradise Plaza"), CanReachLocation("Defeat Adam"), (Has("Paradise Plaza - Wonderland Plaza Key") if world.options.split_keys else True_())))
     world.set_rule(_survivor_location(world, "Rescue Yuu Tanaka"), And(CanReachRegion("Wonderland Plaza"), (Has("Book [Japanese Conversation]") if _escort_item_gate else True_()), (Has("Japanese Tourists") if world.options.scoop_sanity else True_())))
     world.set_rule(_survivor_location(world, "Rescue Shinji Kitano"), And(CanReachRegion("Wonderland Plaza"), (Has("Book [Japanese Conversation]") if _escort_item_gate else True_()), (Has("Japanese Tourists") if world.options.scoop_sanity else True_())))
     world.set_rule(_survivor_location(world, "Rescue Tonya Waters"), And(CanReachRegion("Wonderland Plaza"), (Has("Lovers") if world.options.scoop_sanity else Has("DAY2_06_AM"))))
     world.set_rule(_survivor_location(world, "Rescue Ross Folk"), And(CanReachRegion("Wonderland Plaza"), (Has("Lovers") if world.options.scoop_sanity else Has("DAY2_06_AM"))))
-    world.set_rule(_survivor_location(world, "Rescue Kay Nelson"), And(CanReachRegion("Wonderland Plaza"), (Has("Above the Law") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), CanReachLocation("Kill Jo")))))
-    world.set_rule(_survivor_location(world, "Rescue Lilly Deacon"), And(CanReachRegion("Wonderland Plaza"), (Has("Above the Law") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), CanReachLocation("Kill Jo")))))
-    world.set_rule(_survivor_location(world, "Rescue Kelly Carpenter"), And(CanReachRegion("Wonderland Plaza"), (Has("Above the Law") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), CanReachLocation("Kill Jo")))))
-    world.set_rule(_survivor_location(world, "Rescue Janet Star"), And(CanReachRegion("Wonderland Plaza"), (Has("Above the Law") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), CanReachLocation("Kill Jo")))))
+    world.set_rule(_survivor_location(world, "Rescue Kay Nelson"), And(CanReachRegion("Wonderland Plaza"), (Has("Above the Law") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), CanReachLocation("Defeat Jo")))))
+    world.set_rule(_survivor_location(world, "Rescue Lilly Deacon"), And(CanReachRegion("Wonderland Plaza"), (Has("Above the Law") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), CanReachLocation("Defeat Jo")))))
+    world.set_rule(_survivor_location(world, "Rescue Kelly Carpenter"), And(CanReachRegion("Wonderland Plaza"), (Has("Above the Law") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), CanReachLocation("Defeat Jo")))))
+    world.set_rule(_survivor_location(world, "Rescue Janet Star"), And(CanReachRegion("Wonderland Plaza"), (Has("Above the Law") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), CanReachLocation("Defeat Jo")))))
     world.set_rule(_survivor_location(world, "Rescue Sally Mills"), And(CanReachRegion("Wonderland Plaza"), (Has("Hanging by a Thread") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
     world.set_rule(_survivor_location(world, "Rescue Nick Evans"), And(CanReachRegion("Wonderland Plaza"), (Has("Hanging by a Thread") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
     world.set_rule(_survivor_location(world, "Rescue Mindy Baker"), And(CanReachRegion("Wonderland Plaza"), (Has("Long Haired Punk") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Defeat Paul")))))
@@ -1520,16 +1525,16 @@ def set_rules(world) -> None:
     world.set_rule(_survivor_location(world, "Rescue Alyssa Laurent"), And(*[CanReachRegion(_r) for _r in SCOOP_REGION_REQUIREMENTS["Gun Shop Standoff"]], (Has("Gun Shop Standoff") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM")))))
 
     # Survivors locked behind Hatchet Man (requires both North Plaza and Crislip's Home Saloon)
-    world.set_rule(_survivor_location(world, "Rescue Josh Manning"), And(CanReachRegion("North Plaza"), CanReachRegion("Crislip's Home Saloon"), (Has("The Hatchet Man") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), CanReachLocation("Kill Cliff")))))
-    world.set_rule(_survivor_location(world, "Rescue Barbara Patterson"), And(CanReachRegion("North Plaza"), CanReachRegion("Crislip's Home Saloon"), (Has("The Hatchet Man") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), CanReachLocation("Kill Cliff")))))
-    world.set_rule(_survivor_location(world, "Rescue Rich Atkins"), And(CanReachRegion("North Plaza"), CanReachRegion("Crislip's Home Saloon"), (Has("The Hatchet Man") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), CanReachLocation("Kill Cliff")))))
+    world.set_rule(_survivor_location(world, "Rescue Josh Manning"), And(CanReachRegion("North Plaza"), CanReachRegion("Crislip's Home Saloon"), (Has("The Hatchet Man") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), CanReachLocation("Defeat Cliff")))))
+    world.set_rule(_survivor_location(world, "Rescue Barbara Patterson"), And(CanReachRegion("North Plaza"), CanReachRegion("Crislip's Home Saloon"), (Has("The Hatchet Man") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), CanReachLocation("Defeat Cliff")))))
+    world.set_rule(_survivor_location(world, "Rescue Rich Atkins"), And(CanReachRegion("North Plaza"), CanReachRegion("Crislip's Home Saloon"), (Has("The Hatchet Man") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), CanReachLocation("Defeat Cliff")))))
 
     # Survivors in Colby's Movieland
-    world.set_rule(_survivor_location(world, "Rescue Beth Shrake"), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Kill Sean")))))
-    world.set_rule(_survivor_location(world, "Rescue Michelle Feltz"), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Kill Sean")))))
-    world.set_rule(_survivor_location(world, "Rescue Nathan Crabbe"), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Kill Sean")))))
-    world.set_rule(_survivor_location(world, "Rescue Ray Mathison"), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Kill Sean")))))
-    world.set_rule(_survivor_location(world, "Rescue Cheryl Jones"), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Kill Sean")))))
+    world.set_rule(_survivor_location(world, "Rescue Beth Shrake"), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Defeat Sean")))))
+    world.set_rule(_survivor_location(world, "Rescue Michelle Feltz"), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Defeat Sean")))))
+    world.set_rule(_survivor_location(world, "Rescue Nathan Crabbe"), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Defeat Sean")))))
+    world.set_rule(_survivor_location(world, "Rescue Ray Mathison"), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Defeat Sean")))))
+    world.set_rule(_survivor_location(world, "Rescue Cheryl Jones"), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), CanReachLocation("Defeat Sean")))))
 
     # Each higher count also needs the one below it, so 2000 is never in logic
     # before 1000.
@@ -1537,17 +1542,17 @@ def set_rules(world) -> None:
     # thousand, so the challenge takes the same rule as the Tunnel area check at
     # 1000 (points gate, plus the SMG under Restricted Items).
     if world.options.restricted_item_mode or world.options.car_keys:
-        world.set_rule(world.multiworld.get_location("Kill 1000 zombies", world.player), _area_kill_rule("Maintenance Tunnel", 1000))
+        world.set_rule(world.multiworld.get_location("Zombie Hunter - Kill 1,000 zombies", world.player), _area_kill_rule("Maintenance Tunnel", 1000))
     else:
-        world.set_rule(world.multiworld.get_location("Kill 1000 zombies", world.player), CanReachRegion("Maintenance Tunnel"))
-    world.set_rule(world.multiworld.get_location("Kill 2000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachLocation("Kill 1000 zombies")))
+        world.set_rule(world.multiworld.get_location("Zombie Hunter - Kill 1,000 zombies", world.player), CanReachRegion("Maintenance Tunnel"))
+    world.set_rule(world.multiworld.get_location("Kill 2000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachLocation("Zombie Hunter - Kill 1,000 zombies")))
     if "Kill 5000 zombies" not in _dropped:
         world.set_rule(world.multiworld.get_location("Kill 5000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 2000 zombies")))
-    if "Kill 10000 zombies" not in _dropped:
-        world.set_rule(world.multiworld.get_location("Kill 10000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 5000 zombies"), ending_a_rule))
+    if "Zombie Killer - Kill 10,000 zombies" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Zombie Killer - Kill 10,000 zombies", world.player), And(CanReachRegion("Maintenance Tunnel"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill 5000 zombies"), ending_a_rule))
     # Glitched: the distance adds up wherever Frank walks, so getting out of
     # the Security Room and Rooftop is enough.
-    world.set_rule(world.multiworld.get_location("Walk a quarter marathon", world.player), or_glitched(And(CanReachRegion("Leisure Park"), CanReachRegion("Al Fresca Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Food Court"), CanReachRegion("Paradise Plaza"), CanReachRegion("Seon's Food and Stuff"), CanReachRegion("Crislip's Home Saloon"), CanReachRegion("Colby's Movieland")), CanReachRegion("Warehouse")))
+    world.set_rule(world.multiworld.get_location("Quarter Marathon Runner - Cover a distance of 6.55 miles", world.player), or_glitched(And(CanReachRegion("Leisure Park"), CanReachRegion("Al Fresca Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Food Court"), CanReachRegion("Paradise Plaza"), CanReachRegion("Seon's Food and Stuff"), CanReachRegion("Crislip's Home Saloon"), CanReachRegion("Colby's Movieland")), CanReachRegion("Warehouse")))
     # A PP Bonus check now, so it is absent when that option is off. The
     # plates are shot down from the tables. Spitter Only spits them down at
     # extra range and needs no gun; every other mode needs access to one, for
@@ -1571,27 +1576,27 @@ def set_rules(world) -> None:
     # --------------------------------------------------------------------
     # Psychopaths
     world.set_rule(world.multiworld.get_location("Watch the convicts kill that poor guy", world.player), And(CanReachRegion("Leisure Park"), (Has("The Convicts") if world.options.scoop_sanity else True_())))
-    world.set_rule(world.multiworld.get_location("Kill the convicts", world.player), CanReachLocation("Watch the convicts kill that poor guy"))
+    world.set_rule(world.multiworld.get_location("Defeat the convicts", world.player), CanReachLocation("Watch the convicts kill that poor guy"))
 
     world.set_rule(world.multiworld.get_location("Meet Cletus", world.player), And(CanReachRegion("North Plaza"), (Has("Cletus") if world.options.scoop_sanity else True_())))
-    world.set_rule(world.multiworld.get_location("Kill Cletus", world.player), CanReachLocation("Meet Cletus"))
+    world.set_rule(world.multiworld.get_location("Defeat Cletus", world.player), CanReachLocation("Meet Cletus"))
 
     world.set_rule(world.multiworld.get_location("Meet Adam", world.player), And(CanReachRegion("Wonderland Plaza"), (Has("Out of Control") if world.options.scoop_sanity else True_())))
-    world.set_rule(world.multiworld.get_location("Kill Adam", world.player), CanReachLocation("Meet Adam"))
+    world.set_rule(world.multiworld.get_location("Defeat Adam", world.player), CanReachLocation("Meet Adam"))
 
     world.set_rule(world.multiworld.get_location("Meet Cliff", world.player), (And(CanReachRegion("Crislip's Home Saloon"), CanReachRegion("North Plaza"), Has("The Hatchet Man")) if world.options.scoop_sanity else And(CanReachRegion("Crislip's Home Saloon"), Has("DAY2_06_AM"))))
-    world.set_rule(world.multiworld.get_location("Kill Cliff", world.player), CanReachLocation("Meet Cliff"))
+    world.set_rule(world.multiworld.get_location("Defeat Cliff", world.player), CanReachLocation("Meet Cliff"))
 
     world.set_rule(world.multiworld.get_location("Meet Jo", world.player), And(CanReachRegion("Wonderland Plaza"), (Has("Above the Law") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
-    world.set_rule(world.multiworld.get_location("Kill Jo", world.player), CanReachLocation("Meet Jo"))
+    world.set_rule(world.multiworld.get_location("Defeat Jo", world.player), CanReachLocation("Meet Jo"))
 
     world.set_rule(world.multiworld.get_location("Meet the Hall Family", world.player), And(CanReachRegion("Entrance Plaza"), (Has("Mark of the Sniper") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
-    world.set_rule(world.multiworld.get_location("Kill Roger and Jack (and Thomas if you want) and chat with Wayne", world.player), And(CanReachLocation("Meet the Hall Family"), (ep_shutter if world.options.scoop_sanity else True_())))
+    world.set_rule(world.multiworld.get_location("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne", world.player), And(CanReachLocation("Meet the Hall Family"), (ep_shutter if world.options.scoop_sanity else True_())))
 
     world.set_rule(world.multiworld.get_location("Witness Sean in Paradise Plaza", world.player), And(CanReachRegion("Paradise Plaza"), (Or(Has("The Cult"), Has("A Strange Group")) if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
     world.set_rule(world.multiworld.get_location("Get grabbed by the raincoats", world.player), CanReachLocation("Witness Sean in Paradise Plaza"))
     world.set_rule(world.multiworld.get_location("Meet Sean", world.player), And(CanReachRegion("Colby's Movieland"), (Has("A Strange Group") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM")))))
-    world.set_rule(world.multiworld.get_location("Kill Sean", world.player), CanReachLocation("Meet Sean"))
+    world.set_rule(world.multiworld.get_location("Defeat Sean", world.player), CanReachLocation("Meet Sean"))
 
     world.set_rule(world.multiworld.get_location("Meet Paul", world.player), And(CanReachRegion("Wonderland Plaza"), (Has("Long Haired Punk") if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM")))))
     world.set_rule(world.multiworld.get_location("Defeat Paul", world.player), CanReachLocation("Meet Paul"))
@@ -1624,7 +1629,7 @@ def set_rules(world) -> None:
     world.set_rule(world.multiworld.get_location("Meet Kent on day 2", world.player), And(CanReachRegion("Paradise Plaza"), (Or(*_outtake) if world.options.restricted_item_mode else True_()), (_kent_day("Photo Challenge") if world.options.scoop_sanity else And(CanReachLocation("Complete Kent's day 1 photoshoot"), Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
     world.set_rule(world.multiworld.get_location("Complete Kent's day 2 photoshoot", world.player), CanReachLocation("Meet Kent on day 2"))
     world.set_rule(world.multiworld.get_location("Meet Kent on day 3", world.player), And(CanReachRegion("Paradise Plaza"), (_kent_day("Photographer's Pride") if world.options.scoop_sanity else And(CanReachLocation("Complete Kent's day 2 photoshoot"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM")))))
-    world.set_rule(world.multiworld.get_location("Kill Kent on day 3", world.player), CanReachLocation("Meet Kent on day 3"))
+    world.set_rule(world.multiworld.get_location("Defeat Kent on day 3", world.player), CanReachLocation("Meet Kent on day 3"))
 
     # Psychopath encounter / photograph / kill lists.
     # Steven and Larry are MAIN_SCOOP-category locations (tied to the
@@ -1632,7 +1637,8 @@ def set_rules(world) -> None:
     # disabled (Savior+ScoopSanity), those locations don't exist, so we
     # drop them from these challenge rule lists. With 10 remaining
     # psycho events (7 meet + 3 Hall Family; or 7 kill + 3 Hall Family),
-    # both "Photograph 8" and "Kill 8" remain achievable.
+    # the psychopath photo and kill checks (up to 8 photos, 10 kills) remain
+    # achievable.
     meet_psycho_names = [
         "Meet Cletus", "Meet Adam", "Meet Sean", "Meet Jo", "Meet Cliff",
         "Meet Paul", "Meet Kent on day 3",
@@ -1643,24 +1649,30 @@ def set_rules(world) -> None:
         ("Meet Paul", 1), ("Meet Kent on day 3", 1),
     ]
     kill_psychos = [
-        ("Kill Cletus", 1), ("Kill Adam", 1), ("Kill Cliff", 1),
-        ("Kill Jo", 1), ("Kill Roger and Jack (and Thomas if you want) and chat with Wayne", 3),
-        ("Kill Sean", 1), ("Defeat Paul", 1), ("Kill Kent on day 3", 1),
+        ("Defeat Cletus", 1), ("Defeat Adam", 1), ("Defeat Cliff", 1),
+        ("Defeat Jo", 1), ("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne", 3),
+        ("Defeat Sean", 1), ("Defeat Paul", 1), ("Defeat Kent on day 3", 1),
     ]
     if world.main_scoops_enabled:
         meet_psycho_names.extend(["Meet Steven", "Meet Larry"])
         photograph_psychos.extend([("Meet Steven", 1), ("Meet Larry", 1)])
         kill_psychos.extend([("Clean up... Register 6!", 1), ("Complete The Butcher", 1)])
 
-    world.set_rule(world.multiworld.get_location("Kill 1 psychopath", world.player),
+    world.set_rule(world.multiworld.get_location("Self Defense - Defeat a psychopath", world.player),
                   Or(*[CanReachLocation(n) for n in meet_psycho_names]))
     # AtLeast counts children that pass, so an encounter worth 3 psychos is
     # simply listed three times; a weight of 0 drops out on its own.
-    world.set_rule(world.multiworld.get_location("Photograph 8 psychopaths", world.player),
-                  AtLeast(8, *[CanReachLocation(p) for p, c in photograph_psychos for _ in range(c)]))
-    world.set_rule(world.multiworld.get_location("Kill 8 psychopaths", world.player),
-                  AtLeast(8, *[CanReachLocation(p) for p, c in kill_psychos for _ in range(c)]))
-    # Kill 100 zombies with an RPG. The Blender turns a Mega Buster and a Fire
+    for _name, _n in (("Psycho Photo - Photograph 4 psychopaths", 4), ("Mad House - Photograph 8 psychopaths", 8)):
+        world.set_rule(world.multiworld.get_location(_name, world.player),
+                       AtLeast(_n, *[CanReachLocation(p) for p, c in photograph_psychos for _ in range(c)]))
+    # Ten is every psychopath without the main scoops (Thomas counted with
+    # the Hall family; the game does count his kill), so Punisher needs them
+    # all there. Where Thomas can be saved instead, he is not a sure kill and
+    # Punisher needs another psychopath in his place.
+    for _name, _n in (("Peace Keeper - Defeat 5 psychopaths", 5), ("Punisher - Defeat 10 psychopaths", 10)):
+        world.set_rule(world.multiworld.get_location(_name, world.player),
+                       AtLeast(_n, *[CanReachLocation(p) for p, c in kill_psychos for _ in range(c)]))
+    # Rampage (100 kills with a rocket launcher). The Blender turns a Mega Buster and a Fire
     # Extinguisher, or a Propane Tank and a Handgun, into one long before
     # Overtime. With Blender Item Logic that is a normal route on every goal;
     # without it the launcher comes from Overtime alone, and a goal without
@@ -1723,17 +1735,18 @@ def set_rules(world) -> None:
         # dropped (_blender_dropped_names).
         _rpg_rule = _rpg_blend
 
-    if "Kill 100 zombies with an RPG" not in _dropped:
-        world.set_rule(world.multiworld.get_location("Kill 100 zombies with an RPG", world.player), _rpg_rule)
+    if "Rampage - Defeat 100 enemies with a rocket launcher" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Rampage - Defeat 100 enemies with a rocket launcher", world.player), _rpg_rule)
 
-    if "Hit 10 zombies with a parasol" not in _dropped:
-        world.set_rule(world.multiworld.get_location("Hit 10 zombies with a parasol", world.player), (And(Or(CanReachRegion("Entrance Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachRegion("Crislip's Home Saloon")), Has("Parasol")) if world.options.restricted_item_mode else Or(CanReachRegion("Entrance Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachRegion("Crislip's Home Saloon"), And(Has("Parasol"), CanReachRegion("Paradise Plaza")))))
-    world.set_rule(world.multiworld.get_location("Kill 50 cultists", world.player), And(CanReachRegion("Paradise Plaza"), CanReachLocation("Witness Sean in Paradise Plaza")))
+    if "Raining Zombies - Knock aside 10 zombies with a parasol" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Raining Zombies - Knock aside 10 zombies with a parasol", world.player), (And(Or(CanReachRegion("Entrance Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachRegion("Crislip's Home Saloon")), Has("Parasol")) if world.options.restricted_item_mode else Or(CanReachRegion("Entrance Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachRegion("Crislip's Home Saloon"), And(Has("Parasol"), CanReachRegion("Paradise Plaza")))))
+    world.set_rule(world.multiworld.get_location("Not Interested - Defeat at least 50 cultists", world.player), And(CanReachRegion("Paradise Plaza"), CanReachLocation("Witness Sean in Paradise Plaza")))
+    world.set_rule(world.multiworld.get_location("No, Thank You - Defeat at least 100 cultists", world.player), And(CanReachRegion("Paradise Plaza"), CanReachLocation("Witness Sean in Paradise Plaza")))
     # Needs survivors alive and willing to follow, which Psycho does
     # not allow. create_region drops these, so do not rule them either.
     if not world.psycho_mode:
-        world.set_rule(world.multiworld.get_location("Escort 8 survivors at once", world.player), And(CanReachRegion("Paradise Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill Jo"), CanReachRegion("Food Court"), CanReachRegion("Entrance Plaza"), (AtLeast(8, *[Has(s) for s, c in SCOOP_SURVIVOR_COUNTS.items() for _ in range(c[0])]) if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
-        world.set_rule(world.multiworld.get_location("Frank the pimp", world.player), And(CanReachRegion("Paradise Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Kill Jo"), CanReachRegion("Food Court"), CanReachRegion("Entrance Plaza"), (AtLeast(8, *[Has(s) for s, c in SCOOP_SURVIVOR_COUNTS.items() for _ in range(c[1])]) if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
+        world.set_rule(world.multiworld.get_location("Tour Guide - Escort 8 survivors at once", world.player), And(CanReachRegion("Paradise Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Defeat Jo"), CanReachRegion("Food Court"), CanReachRegion("Entrance Plaza"), (AtLeast(8, *[Has(s) for s, c in SCOOP_SURVIVOR_COUNTS.items() for _ in range(c[0])]) if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
+        world.set_rule(world.multiworld.get_location("The Grateful Eight - Escort 8 female survivors at once", world.player), And(CanReachRegion("Paradise Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Defeat Jo"), CanReachRegion("Food Court"), CanReachRegion("Entrance Plaza"), (AtLeast(8, *[Has(s) for s, c in SCOOP_SURVIVOR_COUNTS.items() for _ in range(c[1])]) if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
     # Car Keys moves the vehicle challenges behind the key for a vehicle that
     # is actually in the region. Leisure Park parks the sports car and a
     # motorcycle; the Maintenance Tunnels have the sedan and the box truck; the
@@ -1758,10 +1771,10 @@ def set_rules(world) -> None:
     else:
         _jump_rule = CanReachRegion("Leisure Park")
         _kill_rule = CanReachRegion("Maintenance Tunnel")
-    world.set_rule(world.multiworld.get_location("Jump a vehicle 50 feet", world.player), _jump_rule)
-    if "Bowl over 5 zombies" not in _dropped:
-        world.set_rule(world.multiworld.get_location("Bowl over 5 zombies", world.player), (And(Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Wonderland Plaza")), Has("Bowling Ball")) if world.options.restricted_item_mode else Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Wonderland Plaza"), And(Has("Bowling Ball"), Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza"))))))
-        world.set_rule(world.multiworld.get_location("Hit a golf ball 100 feet", world.player), (And(Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza")), Has("Golf Club")) if world.options.restricted_item_mode else Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza"), And(Has("Golf Club"), CanReachRegion("Rooftop")))))
+    world.set_rule(world.multiworld.get_location("Stunt Rider - Jump a vehicle 33 feet", world.player), _jump_rule)
+    if "Strike! - Bowl over 5 zombies with one ball" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Strike! - Bowl over 5 zombies with one ball", world.player), (And(Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Wonderland Plaza")), Has("Bowling Ball")) if world.options.restricted_item_mode else Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Wonderland Plaza"), And(Has("Bowling Ball"), Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza"))))))
+        world.set_rule(world.multiworld.get_location("Nice Shot! - Hit a golf ball 100 meters", world.player), (And(Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza")), Has("Golf Club")) if world.options.restricted_item_mode else Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza"), And(Has("Golf Club"), CanReachRegion("Rooftop")))))
 
     # --------------------------------------------------------------------
     # --------------------------------------------------------------------
@@ -1770,8 +1783,8 @@ def set_rules(world) -> None:
     world.set_rule(world.multiworld.get_location("Reach Level 20!", world.player), CanReachLocation("Reach Level 20"))
     world.set_rule(world.multiworld.get_location("Reach Level 30!", world.player), CanReachLocation("Reach Level 30"))
     world.set_rule(world.multiworld.get_location("Reach Level 40!", world.player), CanReachLocation("Reach Level 40"))
-    world.set_rule(world.multiworld.get_location("Reach max level", world.player), CanReachLocation("Reach Level 50"))
-    world.set_rule(world.multiworld.get_location("Kill 500 zombies by vehicle", world.player), _kill_rule)
+    world.set_rule(world.multiworld.get_location("Level Max - Reach level 50", world.player), CanReachLocation("Reach Level 50"))
+    world.set_rule(world.multiworld.get_location("Road Rage - Kill 500 zombies with vehicles", world.player), _kill_rule)
     world.set_rule(world.multiworld.get_location("Kill 1000 zombies by vehicle", world.player), _kill_rule)
     if _kent_progressive:
         all_side_scoops = [_s for _s in SURVIVOR_SCOOP_NAMES + PSYCHOPATH_SCOOP_NAMES
@@ -1788,12 +1801,12 @@ def set_rules(world) -> None:
     _join_name = ("Get 47 survivors to join" if world.spitter_only
                   else "Get 48 survivors to join")
     if not world.psycho_mode:
-        world.set_rule(world.multiworld.get_location(_join_name, world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Kill Kent on day 3"), CanReachLocation("Kill Cliff"), CanReachLocation("Kill Jo"), CanReachLocation("Kill Adam"), CanReachLocation("Kill Sean"), CanReachLocation("Kill Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul"), (And(all_side_scoops_rule, ending_a_rule) if world.options.scoop_sanity else True_())))
+        world.set_rule(world.multiworld.get_location(_join_name, world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Defeat Kent on day 3"), CanReachLocation("Defeat Cliff"), CanReachLocation("Defeat Jo"), CanReachLocation("Defeat Adam"), CanReachLocation("Defeat Sean"), CanReachLocation("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul"), (And(all_side_scoops_rule, ending_a_rule) if world.options.scoop_sanity else True_())))
         world.multiworld.get_location(_join_name, world.player).progress_type = LocationProgressType.EXCLUDED
     # Under ScoopSanity it is set with the rescue ladder below instead.
     if not world.options.scoop_sanity:
-        world.set_rule(world.multiworld.get_location("Encounter 10 survivors", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Kill Kent on day 3"), CanReachLocation("Kill Cliff"), CanReachLocation("Kill Jo"), CanReachLocation("Kill Adam"), CanReachLocation("Kill Sean"), CanReachLocation("Kill Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul")))
-    world.set_rule(world.multiworld.get_location("Encounter 50 survivors", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Kill Kent on day 3"), CanReachLocation("Kill Cliff"), CanReachLocation("Kill Jo"), CanReachLocation("Kill Adam"), CanReachLocation("Kill Sean"), CanReachLocation("Kill Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul"), (And(all_side_scoops_rule, ending_a_rule) if world.options.scoop_sanity else True_())))
+        world.set_rule(world.multiworld.get_location("Encounter 10 survivors", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Defeat Kent on day 3"), CanReachLocation("Defeat Cliff"), CanReachLocation("Defeat Jo"), CanReachLocation("Defeat Adam"), CanReachLocation("Defeat Sean"), CanReachLocation("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul")))
+    world.set_rule(world.multiworld.get_location("Encounter 50 survivors", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), CanReachLocation("Defeat Kent on day 3"), CanReachLocation("Defeat Cliff"), CanReachLocation("Defeat Jo"), CanReachLocation("Defeat Adam"), CanReachLocation("Defeat Sean"), CanReachLocation("Defeat Roger and Jack (and Thomas if you want) and chat with Wayne"), CanReachLocation("Defeat Paul"), (And(all_side_scoops_rule, ending_a_rule) if world.options.scoop_sanity else True_())))
     world.multiworld.get_location("Encounter 50 survivors", world.player).progress_type = LocationProgressType.EXCLUDED
     # The rescue ladder, or the kill ladder in its place. Only one of the two
     # sets of locations exists in a seed, and both count to the same numbers.
@@ -1821,10 +1834,10 @@ def set_rules(world) -> None:
         _rescue_locs = [CanReachLocation(_l) for _l in world.ALL_RESCUE_LOCATIONS
                         if _l not in _dropped]
         for _n in SURVIVOR_MILESTONES:
-            if "Rescue {} survivors".format(_n) in _dropped:
+            if milestone_name("Rescue {} survivors".format(_n)) in _dropped:
                 continue
             world.set_rule(
-                world.multiworld.get_location("Rescue {} survivors".format(_n),
+                world.multiworld.get_location(milestone_name("Rescue {} survivors".format(_n)),
                                               world.player),
                 AtLeast(_n, *_rescue_locs))
         # Under ScoopSanity each survivor is armed by their own scoop, so ten
@@ -1852,11 +1865,11 @@ def set_rules(world) -> None:
     _camera_start = (not world.options.camera_item) or _camera_from_the_start(world)
     _photo_free = SECURITY_ROOM_PHOTO_SUBJECTS + (
         OPENING_PHOTO_SUBJECTS if _camera_start else 0)
-    if "Photograph 30 survivors" not in _dropped:
-        world.set_rule(world.multiworld.get_location("Photograph 30 survivors", world.player),
+    if "Census Taker - Photograph 30 survivors" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Census Taker - Photograph 30 survivors", world.player),
                        AtLeast(30 - _photo_free, *_photo_locs))
-    if _photo_free < 10 and "Photograph 10 survivors" not in _dropped:
-        world.set_rule(world.multiworld.get_location("Photograph 10 survivors", world.player),
+    if _photo_free < 10 and "Portraiture - Photograph 10 survivors" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Portraiture - Photograph 10 survivors", world.player),
                        AtLeast(10 - _photo_free, *_photo_locs))
 
     # Challenge locations default to sphere 0 via the blanket rule above.
@@ -1864,7 +1877,7 @@ def set_rules(world) -> None:
     # pushed behind the Warehouse instead of being an early-game filler
     # slot nobody can identify (#14).
     # Glitched: the opening sequence has a drop high enough.
-    world.set_rule(world.multiworld.get_location("Fall from a high height", world.player), or_glitched(CanReachRegion("Warehouse"), True_()))
+    world.set_rule(world.multiworld.get_location("Freefall - Drop from 16 feet", world.player), or_glitched(CanReachRegion("Warehouse"), True_()))
     # Ten zombies in novelty masks. The Ghoul mask is stocked in Entrance
     # Plaza, the other three in Paradise Plaza; either plaza has the zombies.
     if "Costume Party - Put novelty masks on 10 zombies" not in _dropped:
@@ -1877,7 +1890,7 @@ def set_rules(world) -> None:
     # The bullet counts also want the player out in the mall with Jessie met.
     # A gun item alone used to put both in logic from the Rooftop, which left
     # nothing to do there but shoot at the sky for minutes on end.
-    if "Fire 30 bullets" not in _dropped:
+    if "Taking Aim - Fire 30 bullets" not in _dropped:
         _bullets_open = And(CanReachLocation("Meet Jessie in the Warehouse"),
                             Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza")))
         # Glitched: any zone that stocks a gun, with that gun to fire, and no
@@ -1897,22 +1910,22 @@ def set_rules(world) -> None:
             _gun_loose = Or(*_gun_alts)
         else:
             _gun_loose = Or(*[CanReachRegion(r) for r in _any_zone])
-        world.set_rule(world.multiworld.get_location("Fire 30 bullets", world.player),
+        world.set_rule(world.multiworld.get_location("Taking Aim - Fire 30 bullets", world.player),
                        or_glitched(
                        And(_bullets_open,
-                           Or(CanReachLocation("Fire 300 bullets"),
+                           Or(CanReachLocation("Bullet Point - Fire 300 bullets"),
                               And(Has("Handgun"), Or(CanReachRegion("North Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Paradise Plaza"), CanReachRegion("Al Fresca Plaza")))
                               if world.options.restricted_item_mode
                               else Or(CanReachRegion("North Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("Paradise Plaza"), CanReachRegion("Al Fresca Plaza")))),
                        _gun_loose))
-        world.set_rule(world.multiworld.get_location("Fire 300 bullets", world.player),
+        world.set_rule(world.multiworld.get_location("Bullet Point - Fire 300 bullets", world.player),
                        or_glitched(
                        And(_bullets_open,
                            And(CanReachRegion("North Plaza"), Or(*[Has(g) for g in (("Handgun", "Shotgun", "Sniper Rifle") if world.options.door_randomizer else ("Handgun", "Submachine Gun", "Shotgun", "Sniper Rifle"))]))
                            if world.options.restricted_item_mode
                            else Or(CanReachRegion("North Plaza"), Or(*[Has(g) for g in ("Handgun", "Submachine Gun", "Shotgun", "Sniper Rifle", "Heavy Machine Gun", "Machine Gun")]))),
                        _gun_loose))
-    # "Ride zombies for 50 feet" requires Zombie Ride only when that
+    # "Zombie Road - Ride zombies for 33 feet" requires Zombie Ride only when that
     # skill is actually in the AP item pool. BuildItemPool adds skills
     # only when enable_skill_items is on AND vanilla_progression is
     # "replace" (mode 1) -- under "vanilla_only" or "extra_buffs_only"
@@ -1924,15 +1937,15 @@ def set_rules(world) -> None:
     _ride_rule = CanReachRegion("Maintenance Tunnel")
     if _zombie_ride_is_pool_item:
         _ride_rule = And(_ride_rule, Has("Zombie Ride"))
-    world.set_rule(world.multiworld.get_location("Ride zombies for 50 feet", world.player),
+    world.set_rule(world.multiworld.get_location("Zombie Road - Ride zombies for 33 feet", world.player),
                   _ride_rule)
     # Glitched: the clothing layouts give Entrance, Paradise and Wonderland
     # Plaza exactly 46 different pieces between them. Entrance Plaza's are in
     # its stores, so the shutter has to be open.
-    world.set_rule(world.multiworld.get_location("Change into 46 new outfits", world.player), or_glitched(
+    world.set_rule(world.multiworld.get_location("Clothes Horse - Change into every costume", world.player), or_glitched(
         And(CanReachRegion("Leisure Park"), CanReachRegion("Al Fresca Plaza"), CanReachRegion("Wonderland Plaza"), CanReachRegion("North Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Food Court"), CanReachRegion("Paradise Plaza"), CanReachRegion("Seon's Food and Stuff"), CanReachRegion("Crislip's Home Saloon"), CanReachRegion("Colby's Movieland")),
         And(ep_shutter, CanReachRegion("Paradise Plaza"), CanReachRegion("Wonderland Plaza"))))
-    world.set_rule(world.multiworld.get_location("Change into 5 new outfits", world.player), Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza")))
+    world.set_rule(world.multiworld.get_location("Sharp Dresser - Change into 5 different costumes", world.player), Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza"), CanReachRegion("Wonderland Plaza")))
 
     # --------------------------------------------------------------------
     # --------------------------------------------------------------------
@@ -1999,7 +2012,7 @@ def set_rules(world) -> None:
         if _sf_item_mode:
             _kill_reqs.append(Has("Special Forces"))
         world.set_rule(
-            world.multiworld.get_location("Kill 10 Special Forces", world.player),
+            world.multiworld.get_location("Legendary Soldier - Defeat 10 Special Forces", world.player),
             And(*_kill_reqs))
 
         # Spitter Only has no helicopter check at all: the location is
@@ -2052,10 +2065,11 @@ def set_rules(world) -> None:
     # PP Stickers
     # --------------------------------------------------------------------
     # PP Stickers Filler code (make all PP sticker checks excluded)
-    # With the Camera as an item, Photograph 8 psychopaths only holds filler.
-    if world.options.camera_item and "Photograph 8 psychopaths" not in _dropped:
-        world.multiworld.get_location("Photograph 8 psychopaths",
-                                      world.player).progress_type = LocationProgressType.EXCLUDED
+    # With the Camera as an item, the psychopath photo checks only hold filler:
+    # a psychopath met before the Camera arrives can't be photographed.
+    for _photo in ("Psycho Photo - Photograph 4 psychopaths", "Mad House - Photograph 8 psychopaths"):
+        if world.options.camera_item and _photo not in _dropped:
+            world.multiworld.get_location(_photo, world.player).progress_type = LocationProgressType.EXCLUDED
 
     if world.options.pp_stickers_filler:
         for location in world.multiworld.get_locations(world.player):
@@ -2069,7 +2083,7 @@ def set_rules(world) -> None:
 
             # Milestone checks
             if name in {
-                "Photograph 10 PP Stickers",
+                "PP Photo - Photograph 10 PP Stickers",
                 "Photograph 20 PP Stickers",
                 "Photograph 30 PP Stickers",
                 "Photograph 40 PP Stickers",
@@ -2078,7 +2092,7 @@ def set_rules(world) -> None:
                 "Photograph 70 PP Stickers",
                 "Photograph 80 PP Stickers",
                 "Photograph 90 PP Stickers",
-                "Photograph all PP Stickers",
+                "PP Collector - Photograph all PP Stickers",
             } or re.fullmatch(r"Photograph 1[0-9]0 PP Stickers", name):
                 location.progress_type = LocationProgressType.EXCLUDED
 
@@ -2281,18 +2295,18 @@ def set_rules(world) -> None:
             and _loc.name.startswith("Photograph Extra PP Sticker - ")]
 
     _milestones = [
-        (10, "Photograph 10 PP Stickers"), (20, "Photograph 20 PP Stickers"),
+        (10, "PP Photo - Photograph 10 PP Stickers"), (20, "Photograph 20 PP Stickers"),
         (30, "Photograph 30 PP Stickers"), (40, "Photograph 40 PP Stickers"),
         (50, "Photograph 50 PP Stickers"), (60, "Photograph 60 PP Stickers"),
         (70, "Photograph 70 PP Stickers"), (80, "Photograph 80 PP Stickers"),
-        (90, "Photograph 90 PP Stickers"), (100, "Photograph all PP Stickers"),
+        (90, "Photograph 90 PP Stickers"), (100, "PP Collector - Photograph all PP Stickers"),
     ]
     if world.options.extra_pp_stickers:
         # "All" means every sticker in the seed, so it moves up to 200 and 100
         # becomes an ordinary milestone.
         _milestones = _milestones[:-1] + [
             (_n, f"Photograph {_n} PP Stickers") for _n in range(100, 200, 10)
-        ] + [(200, "Photograph all PP Stickers")]
+        ] + [(200, "PP Collector - Photograph all PP Stickers")]
     for _n, _name in _milestones:
         world.set_rule(world.multiworld.get_location(_name, world.player),
                       AtLeast(_n, *_sticker_children))
@@ -2301,15 +2315,15 @@ def set_rules(world) -> None:
         # part of the mall with zombies in it to photograph.
         # Glitched: the opening sequence has a 10,000 PP shot that needs
         # neither book. The Camera Item still applies.
-        world.set_rule(world.multiworld.get_location("Get 10000 PP in one photo", world.player),
+        world.set_rule(world.multiworld.get_location("The Artiste - Score 10,000 PP in one photo", world.player),
                        or_glitched(And(Or(*[CanReachRegion(r) for r in ZOMBIE_KILL_TIERS]),
                                        Has("Book [Camera 1]"), Has("Book [Camera 2]")),
                                    True_()))
     # Fifty targets in one frame takes the Maintenance Tunnel's crowd.
-    world.set_rule(world.multiworld.get_location("Get 50 targets in one photo", world.player),
+    world.set_rule(world.multiworld.get_location("Group Photo - Get 50 targets in one photo", world.player),
                    CanReachRegion("Maintenance Tunnel"))
 
-    world.set_rule(world.multiworld.get_location("Find Greg's secret passage", world.player), CanReachLocation("Kill Adam"))
+    world.set_rule(world.multiworld.get_location("Mall Worker - Find the secret passageway", world.player), CanReachLocation("Defeat Adam"))
     # Endings
     # set_rule(self.multiworld.get_location("Ending B: Don't solve all of the cases but be on the helipad at 12pm", self.player), lambda state: state.can_reach_region("Heliport", self.player) and state.has("DAY2_06_AM", self.player) and state.has("DAY2_11_AM", self.player) and state.has("DAY3_00_AM", self.player) and state.has("DAY3_11_AM", self.player) and state.has("DAY4_12_PM", self.player) and state.can_reach_location("Ending S: Beat up Brock with your bare fists!", self.player))
     # set_rule(self.multiworld.get_location("Ending C: Solve all of the cases but don't meet Isabela at 10am", self.player), lambda state: state.can_reach_location("Complete Memories", self.player) and state.can_reach_region("Heliport", self.player) and state.has("DAY2_06_AM", self.player) and state.has("DAY2_11_AM", self.player) and state.has("DAY3_00_AM", self.player) and state.has("DAY3_11_AM", self.player) and state.has("DAY4_12_PM", self.player) and state.can_reach_location("Ending S: Beat up Brock with your bare fists!", self.player))
