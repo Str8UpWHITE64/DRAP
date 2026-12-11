@@ -190,22 +190,28 @@ local function stored(L)
     return type(doc) == "table" and tonumber(doc.count) or 0
 end
 
---- Write the pending kills into the ledger. With no ledger open (no seed)
---- they are dropped: there is nothing to count them toward.
+--- Write the pending kills into the ledger. With no ledger open (debug
+--- mode, or before a slot connects) they stay in memory: they count toward
+--- the checks now and go into the seed when a slot connects. Memory only, so
+--- a script reset or a game restart clears them.
 function M.flush()
     if pending == 0 then return false end
     local L = ledger()
+    if not L then return false end
     local n = pending
     pending = 0
-    if not L then return false end
     return L.set_section(LEDGER_SECTION, { count = stored(L) + n }) == true
 end
 
---- Car and motorcycle kills this seed, including any not yet written.
+--- Car and motorcycle kills this seed, including any not yet written. With no slot
+--- connected, the kills made since the script started.
 function M.total()
-    local L = ledger()
-    if not L then return nil end
-    return stored(L) + pending
+    return stored(ledger()) + pending
+end
+
+--- Whether the count belongs to a seed (a slot is connected).
+function M.connected()
+    return ledger() ~= nil
 end
 
 ------------------------------------------------------------
@@ -229,8 +235,9 @@ local function log_seen()
     seen = {}
     if #parts == 0 then return end
     table.sort(parts)
-    M.log(string.format("vehicle kill: %s; car and motorcycle kills this seed: %s",
-        table.concat(parts, ", "), tostring(M.total())))
+    M.log(string.format("vehicle kill: %s; car and motorcycle kills toward the checks: %s%s",
+        table.concat(parts, ", "), tostring(M.total()),
+        M.connected() and "" or " (no slot connected: kept until a restart, added to the seed on connect)"))
 end
 
 function M.on_frame()
@@ -266,9 +273,9 @@ end
 
 _G.drap_vehicle_kills = function()
     local s = M.status()
-    print(string.format("[VehicleKills] riding %s (%s); this seed %s; this session %d counted, %d not",
+    print(string.format("[VehicleKills] riding %s (%s); toward the checks %s%s; this session %d counted, %d not",
         tostring(s.ride), s.counts_now and "counts" or "does not count",
-        tostring(s.total), s.counted, s.skipped))
+        tostring(s.total), M.connected() and "" or " (no slot connected)", s.counted, s.skipped))
     return s
 end
 

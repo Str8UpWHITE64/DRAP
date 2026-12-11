@@ -127,22 +127,34 @@ local function stored(L)
     return type(doc) == "table" and tonumber(doc.count) or 0
 end
 
---- Write the pending kills into the ledger. With no ledger open (no seed)
---- they are dropped: there is nothing to count them toward.
+--- Write the pending kills into the ledger. With no ledger open (debug
+--- mode, or before a slot connects) they stay in memory: they count toward
+--- the checks now and go into the seed when a slot connects. Memory only, so
+--- a script reset or a game restart clears them.
 function M.flush()
     if pending == 0 then return false end
     local L = ledger()
+    if not L then return false end
     local n = pending
     pending = 0
-    if not L then return false end
     return L.set_section(LEDGER_SECTION, { count = stored(L) + n }) == true
 end
 
---- Bare-hand kills this seed, including any not yet written.
+--- Bare-hand kills this seed, including any not yet written. With no slot
+--- connected, the kills made since the script started.
 function M.total()
-    local L = ledger()
-    if not L then return nil end
-    return stored(L) + pending
+    return stored(ledger()) + pending
+end
+
+--- Whether the count belongs to a seed (a slot is connected).
+function M.connected()
+    return ledger() ~= nil
+end
+
+--- The total with where it lives: the seed's, or held in memory.
+function M.where(total)
+    if M.connected() then return tostring(total) .. " (this seed)" end
+    return tostring(total) .. " (no slot connected: kept until a restart, added to the seed on connect)"
 end
 
 ------------------------------------------------------------
@@ -158,9 +170,9 @@ function M.on_frame()
         last_log = bare_at
         local total = M.total()
         M.log(string.format("%d bare-hand kill(s) and %d other(s) in the last %ds; bare-hand"
-            .. " kills this session: %d; this seed: %s",
+            .. " kills this session: %d; toward the checks: %s",
             seen.counted, seen.skipped, math.floor(bare_at - (seen_since or bare_at) + 0.5),
-            session.counted, total and tostring(total) or "none (no slot connected)"))
+            session.counted, M.where(total)))
         seen = { counted = 0, skipped = 0 }
         seen_since = nil
     end
@@ -187,9 +199,9 @@ end
 
 _G.drap_hand_kills = function()
     local s = M.status()
-    print(string.format("[HandKills] hands %s; bare-hand kills this seed: %s; this session: %d bare-hand, %d other",
+    print(string.format("[HandKills] hands %s; bare-hand kills toward the checks: %s; this session: %d bare-hand, %d other",
         s.bare_now == true and "free, on foot" or (s.bare_now == false and "busy or riding" or "unknown"),
-        s.total and tostring(s.total) or "none (no slot connected)", s.counted, s.skipped))
+        M.where(s.total), s.counted, s.skipped))
     return s
 end
 
