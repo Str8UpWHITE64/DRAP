@@ -3,6 +3,7 @@
 
 local Shared = require("DRAP/Shared")
 local VehicleKills = require("DRAP/trackers/VehicleKills")
+local HandKills = require("DRAP/trackers/HandKills")
 local LevelTracker = require("DRAP/trackers/LevelTracker")
 
 local M = Shared.create_module("ChallengeTracker")
@@ -50,9 +51,9 @@ local CHALLENGES = {
         label   = "Zombie kills by hand",
         targets = { 50, 100 },
         location_ids = { "Karate Pro - Kill 50 zombies by hand", "Karate Champ - Kill 100 zombies by hand" },
-        -- A save total, so counted from where it stood when the seed began:
-        -- an old save's kills must not hand out both checks on connect.
-        baseline = true,
+        -- Not the save's zombieKilledHandTotal: the game never adds to it
+        -- during play. HandKills counts them itself, per seed.
+        source = function() return HandKills.total() end,
     },
     -- Special Forces killed bare-handed: no save field, only SolidStorage's
     -- own getter, read the same way as getZombieKillNum.
