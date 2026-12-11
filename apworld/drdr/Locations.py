@@ -952,6 +952,15 @@ location_tables = {
         DRLocationData("Psycho Photo - Photograph 4 psychopaths", "Milk", DRLocationCategory.CHALLENGE),
         # Appended: Zombie Jessie killed in the Security Room, the end of The Facts.
         DRLocationData("Snuff Shot J - Kill Zombie Jessie", "Milk", DRLocationCategory.MAIN_SCOOP),
+        # Appended: bare-hand kills, from the save's own counter. The original
+        # rows near the top stay commented out so no ID moves.
+        DRLocationData("Karate Pro - Kill 50 zombies by hand", "Milk", DRLocationCategory.CHALLENGE),
+        DRLocationData("Karate Champ - Kill 100 zombies by hand", "Milk", DRLocationCategory.CHALLENGE),
+        # Appended: the Primus achievement, from the game's own count of Special
+        # Forces killed bare-handed. Overtime only: the Special Forces option
+        # sends the soldiers home after ten kills and the helicopter, which
+        # could leave it unfinishable.
+        DRLocationData("Primus - Defeat 30 Special Forces bare-handed", "Milk", DRLocationCategory.OVERTIME_SCOOP),
     ]
 }
 

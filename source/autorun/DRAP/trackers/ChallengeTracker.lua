@@ -49,7 +49,22 @@ local CHALLENGES = {
     zombieKilledHandTotal = {
         label   = "Zombie kills by hand",
         targets = { 50, 100 },
-        location_ids = { "Kill 50 zombies by hand", "Kill 100 zombies by hand" },
+        location_ids = { "Karate Pro - Kill 50 zombies by hand", "Karate Champ - Kill 100 zombies by hand" },
+        -- A save total, so counted from where it stood when the seed began:
+        -- an old save's kills must not hand out both checks on connect.
+        baseline = true,
+    },
+    -- Special Forces killed bare-handed: no save field, only SolidStorage's
+    -- own getter, read the same way as getZombieKillNum.
+    secretForceKarateKill = {
+        label   = "Special forces killed bare-handed",
+        targets = { 30 },
+        location_ids = { "Primus - Defeat 30 Special Forces bare-handed" },
+        baseline = true,
+        source = function()
+            local ss = sdk.get_managed_singleton("app.solid.SolidStorage")
+            return ss and tonumber(ss:call("getSecretForceKarateKillNum")) or nil
+        end,
     },
     vehicleKills = {
         label   = "Zombie Vehicle kills",

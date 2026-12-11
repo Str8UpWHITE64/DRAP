@@ -153,6 +153,10 @@ SPITTER_EXCLUDED_LOCATIONS = {
     "Nice Shot! - Hit a golf ball 100 meters",
     "Raining Zombies - Knock aside 10 zombies with a parasol",
     "Rampage - Defeat 100 enemies with a rocket launcher",
+    # Spitting is the only attack, so nothing dies by hand either.
+    "Karate Pro - Kill 50 zombies by hand",
+    "Karate Champ - Kill 100 zombies by hand",
+    "Primus - Defeat 30 Special Forces bare-handed",
     # A pan has to go on the burner.
     "Heat a pan on the Stove in Colombian Roastmasters - Paradise Plaza",
     "Heat a pan on the Stove in Jill's Sandwiches",

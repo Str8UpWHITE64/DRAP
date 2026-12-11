@@ -1397,6 +1397,8 @@ def set_rules(world) -> None:
         world.set_rule(world.multiworld.get_location("Ending S: Beat up Brock with your bare fists!", world.player), CanReachLocation("Fight a tank and win"))
 
         world.set_rule(world.multiworld.get_location("Legendary Soldier - Defeat 10 Special Forces", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY3_11_AM"), CanReachLocation("Get bit!"), CanReachLocation("Ending A: Solve all of the cases and be on the helipad at 12pm")))
+        if "Primus - Defeat 30 Special Forces bare-handed" not in _dropped:
+            world.set_rule(world.multiworld.get_location("Primus - Defeat 30 Special Forces bare-handed", world.player), And(CanReachRegion("Paradise Plaza"), Has("DAY3_11_AM"), CanReachLocation("Get bit!"), CanReachLocation("Ending A: Solve all of the cases and be on the helipad at 12pm")))
 
 
     # ScoopSanity: gate every event of every scoop uniformly on item
@@ -1879,6 +1881,10 @@ def set_rules(world) -> None:
     # slot nobody can identify (#14).
     # Glitched: the opening sequence has a drop high enough.
     world.set_rule(world.multiworld.get_location("Freefall - Drop from 16 feet", world.player), or_glitched(CanReachRegion("Warehouse"), True_()))
+    # Bare-hand kills need only zombies, and Paradise Plaza has plenty.
+    for _hand in ("Karate Pro - Kill 50 zombies by hand", "Karate Champ - Kill 100 zombies by hand"):
+        if _hand not in _dropped:
+            world.set_rule(world.multiworld.get_location(_hand, world.player), CanReachRegion("Paradise Plaza"))
     # Ten zombies in novelty masks. The Ghoul mask is stocked in Entrance
     # Plaza, the other three in Paradise Plaza; either plaza has the zombies.
     if "Costume Party - Put novelty masks on 10 zombies" not in _dropped:
