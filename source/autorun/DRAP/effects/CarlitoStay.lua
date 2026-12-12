@@ -215,7 +215,13 @@ end
 local function snapshot()
     local A, S, L = activation(), state(), ledger()
     local ledger_ok = L ~= nil and L.is_init ~= nil and L.is_init()
-    local function sent(name) return ledger_ok and L.is_checked(name) == true end
+    -- Only checks this game sent: the ledger also holds checks collected on
+    -- the player's behalf when another world finishes, and a collected 11am
+    -- meeting or Bomb Collector would bring him (and flow 320, the case
+    -- running) into a tunnel the player has never reached the case in.
+    local function sent(name)
+        return ledger_ok and L.is_checked_locally ~= nil and L.is_checked_locally(name) == true
+    end
     return {
         active = A ~= nil and A.is_active ~= nil and A.is_active() == true,
         scoop_sanity = scoop_sanity_on(),
@@ -226,7 +232,8 @@ local function snapshot()
         case_seen = sent(CASE_CHECK)
             or (S ~= nil and S.is_completed ~= nil and S.is_completed(CASE_SCOOP) == true),
         dead = flag(CARLITO_DEAD_FLAG),
-        check_sent = sent(CHECK_NAME),
+        -- Collected or sent, the check is done: nothing to bring him back for.
+        check_sent = ledger_ok and L.is_checked(CHECK_NAME) == true,
         endgame = S ~= nil and S.is_endgame_reached ~= nil and S.is_endgame_reached() == true,
         ending_flag = flag(ENDING_FLAG),
         flow = get_flow(),
