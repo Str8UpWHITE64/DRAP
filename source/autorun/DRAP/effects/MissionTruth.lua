@@ -608,6 +608,7 @@ local function set_text(row, role, s)
     texts[row][role] = s or ""
 end
 
+local in_own_get = false          -- true while guid_text is inside message.get
 local hook_hits, hook_misses = 0, 0
 local msg_hooked = false
 
@@ -635,12 +636,13 @@ local function ensure_msg_hook()
     local m = td and td:get_method("get(System.Guid)")
     if not m then log("via.gui.message.get n/a"); return false end
     local ok = pcall(sdk.hook, m, function(args)
-        if not enabled then return end
+        if not enabled or in_own_get then return end
         local row, role = read_guid_parts(args[2])
         if not row then return end
         local st = thread.get_hook_storage()
         if st then st.mt_row, st.mt_role = row, role end
     end, function(retval)
+        if in_own_get then return retval end
         local st = thread.get_hook_storage()
         if not (st and st.mt_row) then return retval end
         local row, role = st.mt_row, st.mt_role
@@ -713,13 +715,39 @@ local function restore_units()
 end
 
 local msg_get = nil
+local guid_cache = {}             -- "d1:d2:d3" -> text, or false for a GUID that failed
 
---- The text behind a message GUID, as the game's table has it.
+--- A key for a System.Guid, nil for anything that is not a real one: not a value
+--- type with the three data fields, or all zero (an empty row has no message).
+local function guid_key(g)
+    if g == nil then return nil end
+    local d1 = num(pc(function() return g:get_field("mData1") end))
+    local d2 = num(pc(function() return g:get_field("mData2") end))
+    local d3 = num(pc(function() return g:get_field("mData3") end))
+    if not (d1 and d2 and d3) then return nil end
+    if d1 == 0 and d2 == 0 and d3 == 0 then return nil end
+    return d1 .. ":" .. d2 .. ":" .. d3
+end
+
+--- The text behind a message GUID, as the game's table has it. A GUID is asked
+--- once: the attempt is recorded before the call, so one that throws natively
+--- (which pcall does not always stop) is never asked again. The call comes back
+--- through the message.get hook below, which stands aside while this runs.
 local function guid_text(g)
+    local key = guid_key(g)
+    if not key then return nil end
+    local hit = guid_cache[key]
+    if hit ~= nil then return hit or nil end
     msg_get = msg_get or pc(function() return sdk.find_type_definition("via.gui.message"):get_method("get(System.Guid)") end)
-    if not (g and msg_get) then return nil end
+    if not msg_get then return nil end
+    guid_cache[key] = false
+    in_own_get = true
     local s = pc(function() return msg_get:call(nil, g) end)
-    return s ~= nil and tostring(s) or nil
+    in_own_get = false
+    if s == nil then return nil end
+    local t = tostring(s)
+    guid_cache[key] = t
+    return t
 end
 
 --- The n-th plain entry of a unit, whatever conditions sit around it.
@@ -1618,5 +1646,7 @@ _G.drap_mt_state = function()
         target.title, target.hint, tostring(target.area)) or "none"))
     return out
 end
+
+M._guid_text = guid_text
 
 return M
