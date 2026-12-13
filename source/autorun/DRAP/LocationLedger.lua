@@ -28,6 +28,7 @@
 -- batched -- callers flush() once per server update.
 
 local Shared = require("DRAP/Shared")
+local Aliases = require("DRAP/LocationAliases")
 
 local M = {}
 local log = Shared.create_logger("LocationLedger")
@@ -79,6 +80,37 @@ local function load_best(path)
     return main or nxt
 end
 
+-- A seed started before a rename has entries under the old names. The code
+-- now asks for the new ones, and the server's ack arrives under the new name
+-- as source "server", so a check the player did themselves stopped counting
+-- as local. Move old-name entries to their current names; when both exist,
+-- keep a local source and acked if either was. Returns the number moved.
+local function migrate_renamed(doc)
+    local locs = doc.locations
+    local moved = 0
+    local renames = {}
+    for name in pairs(locs) do
+        local new = Aliases.new_name(name)
+        if new and new ~= name then renames[name] = new end
+    end
+    for old, new in pairs(renames) do
+        local entry = locs[old]
+        local existing = locs[new]
+        if existing then
+            if existing.source == "server" and entry.source ~= "server" then
+                existing.source = entry.source
+                existing.detected_at = entry.detected_at or existing.detected_at
+            end
+            if entry.acked then existing.acked = true end
+        else
+            locs[new] = entry
+        end
+        locs[old] = nil
+        moved = moved + 1
+    end
+    return moved
+end
+
 ------------------------------------------------------------
 -- Public API
 ------------------------------------------------------------
@@ -100,6 +132,11 @@ function M.init(slot, seed, legacy_names)
     if data then
         L = data
         L.schema_version = L.schema_version or SCHEMA_VERSION
+        local moved = migrate_renamed(L)
+        if moved > 0 then
+            log(string.format("ledger: renamed %d old-name location(s)", moved))
+            save()
+        end
     else
         L = {
             schema_version = SCHEMA_VERSION,
@@ -118,6 +155,8 @@ function M.init(slot, seed, legacy_names)
                 migrated = migrated + 1
             end
         end
+        -- The old checks file uses the names of its day too.
+        migrate_renamed(L)
         save()
         if migrated > 0 then
             log(string.format("migrated %d location(s) from legacy checks file", migrated))

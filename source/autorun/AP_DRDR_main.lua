@@ -411,6 +411,10 @@ local prev_on_slot_connected = AP_BRIDGE.AP_REF.on_slot_connected
 local pending_slot_connect = nil
 
 local function run_slot_connect(slot_data)
+    -- Before the ledger loads: it renames old check names, and two of them
+    -- depend on whether this seed has Extra PP Stickers.
+    require("DRAP/LocationAliases").set_extra_pp(
+        type(slot_data) == "table" and slot_data.extra_pp_stickers == true)
     local slot = Shared.clean_string(AP_BRIDGE.AP_REF.APSlot or "unknown")
     local seed = extract_seed(slot_data)
 

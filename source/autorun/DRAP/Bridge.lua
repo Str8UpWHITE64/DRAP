@@ -77,7 +77,8 @@ end
 function M.get_item_id(name) return AP_ITEMS_BY_NAME[name] end
 function M.get_location_id(name)
     local id = AP_LOCATIONS_BY_NAME[name]
-    if id == nil and Aliases.OLD[name] then id = AP_LOCATIONS_BY_NAME[Aliases.OLD[name]] end
+    local old = id == nil and Aliases.old_name(name)
+    if old then id = AP_LOCATIONS_BY_NAME[old] end
     return id
 end
 
@@ -553,7 +554,7 @@ local function resolve_location_id(name)
     local id = client_location_id(name)
     if id ~= nil then return id end
     -- A seed made before a rename knows the check by its old name.
-    local old = Aliases.OLD[name]
+    local old = Aliases.old_name(name)
     if old then return client_location_id(old) end
     return nil
 end
@@ -684,7 +685,7 @@ end
 -- current), so fall through to the client's own resolver.
 local function location_name_from_id(key)
     local name = AP_LOCATIONS_BY_ID[key]
-    if name then return Aliases.NEW[name] or name end
+    if name then return Aliases.new_name(name) or name end
     if not AP_REF.APClient then return nil end
     local ok, raw = pcall(function()
         return AP_REF.APClient:get_location_name(key, nil)
@@ -692,7 +693,7 @@ local function location_name_from_id(key)
     if not ok or raw == nil then return nil end
     name = Shared.clean_string(raw)
     if name == "" or name == "Unknown" then return nil end
-    return Aliases.NEW[name] or name
+    return Aliases.new_name(name) or name
 end
 
 -- Is the open ledger the one for the room this client is connected to?

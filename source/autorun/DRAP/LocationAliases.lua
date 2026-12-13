@@ -86,4 +86,35 @@ M.OLD = {
 M.NEW = {}
 for new_name, old_name in pairs(M.OLD) do M.NEW[old_name] = new_name end
 
+-- The two PP Collector checks swapped places in seeds made with Extra PP
+-- Stickers on. There the old mod sent "Photograph 100 PP Stickers" at 100
+-- and "Photograph all PP Stickers" at 200; with it off, "Photograph all PP
+-- Stickers" was the one at 100. M.OLD above holds the Extra-off pairing.
+local PP100, PP200 = "PP Collector - Photograph 100 PP Stickers", "PP Collector II - Photograph 200 PP Stickers"
+local OLD_ALL, OLD_100 = "Photograph all PP Stickers", "Photograph 100 PP Stickers"
+local extra_pp = false
+
+--- Set from the seed's slot data before any check is resolved.
+function M.set_extra_pp(on)
+    extra_pp = on == true
+end
+
+--- The name an older seed uses for a current check name, or nil.
+function M.old_name(name)
+    if extra_pp then
+        if name == PP100 then return OLD_100 end
+        if name == PP200 then return OLD_ALL end
+    end
+    return M.OLD[name]
+end
+
+--- The current name for a name an older seed uses, or nil.
+function M.new_name(name)
+    if extra_pp then
+        if name == OLD_100 then return PP100 end
+        if name == OLD_ALL then return PP200 end
+    end
+    return M.NEW[name]
+end
+
 return M
