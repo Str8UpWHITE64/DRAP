@@ -102,6 +102,37 @@ SCOOP_SURVIVOR_COUNTS = {
     "The Convicts": (1, 1),                 # Sophie Richard (F)
 }
 
+# The same survivors by name, with the women flagged. The two escort
+# challenges count these through their own rescue checks, so a survivor only
+# counts when they can actually be recruited, not merely when their scoop is in hand.
+SCOOP_SURVIVORS = {
+    "Barricade Pair": (("Aaron Swoop", False), ("Burt Thompson", False)),
+    "A Mother's Lament": (("Leah Stein", True),),
+    "Japanese Tourists": (("Yuu Tanaka", False), ("Shinji Kitano", False)),
+    "Shadow of the North Plaza": (("David Bailey", False),),
+    "Lovers": (("Tonya Waters", True), ("Ross Folk", False)),
+    "The Coward": (("Gordon Stalworth", False),),
+    "Twin Sisters": (("Heather Tompkins", True), ("Pamela Tompkins", True)),
+    "Restaurant Man": (("Ronald Shiner", False),),
+    "Hanging by a Thread": (("Sally Mills", True), ("Nick Evans", False)),
+    "Antique Lover": (("Floyd Sanders", False),),
+    "The Woman Who Didn't Make it": (("Jolie Wu", True), ("Rachel Decker", True)),
+    "Dressed for Action": (("Kindell Johnson", False),),
+    "Gun Shop Standoff": (("Brett Styles", False), ("Jonathan Picardson", False), ("Alyssa Laurent", True)),
+    "The Drunkard": (("Gil Jiminez", False),),
+    "A Sick Man": (("Leroy McKenna", False),),
+    "The Woman Left Behind": (("Susan Walsh", True),),
+    "A Woman in Despair": (("Simone Ravendark", True),),
+    "Above the Law": (("Kay Nelson", True), ("Lilly Deacon", True), ("Kelly Carpenter", True), ("Janet Star", True)),
+    "The Hatchet Man": (("Josh Manning", False), ("Barbara Patterson", True), ("Rich Atkins", False)),
+    "Long Haired Punk": (("Mindy Baker", True), ("Debbie Willet", True), ("Paul Carson", False)),
+    "A Strange Group": (("Beth Shrake", True), ("Michelle Feltz", True), ("Nathan Crabbe", False), ("Ray Mathison", False), ("Cheryl Jones", True)),
+    "The Cult": (("Jennifer Gorman", True),),
+    "Mark of the Sniper": (("Wayne Blackwell", False),),
+    "Out of Control": (("Greg Simpson", False),),
+    "The Convicts": (("Sophie Richard", True),),
+}
+
 # How much of the mall has to be open before a kill threshold counts, in the
 # same currency as the level gates below. 25 rather than 26 at the top: 26 is
 # every region, and a region of slack keeps an awkward key placement from
@@ -1750,8 +1781,18 @@ def set_rules(world) -> None:
     # Needs survivors alive and willing to follow, which Psycho does
     # not allow. create_region drops these, so do not rule them either.
     if not world.psycho_mode:
-        world.set_rule(world.multiworld.get_location("Tour Guide - Escort 8 survivors at once", world.player), And(CanReachRegion("Paradise Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Defeat Jo"), CanReachRegion("Food Court"), CanReachRegion("Entrance Plaza"), (AtLeast(8, *[Has(s) for s, c in SCOOP_SURVIVOR_COUNTS.items() for _ in range(c[0])]) if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
-        world.set_rule(world.multiworld.get_location("The Grateful Eight - Escort 8 female survivors at once", world.player), And(CanReachRegion("Paradise Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Defeat Jo"), CanReachRegion("Food Court"), CanReachRegion("Entrance Plaza"), (AtLeast(8, *[Has(s) for s, c in SCOOP_SURVIVOR_COUNTS.items() for _ in range(c[1])]) if world.options.scoop_sanity else And(Has("DAY2_06_AM"), Has("DAY2_11_AM")))))
+        _escort_regions = And(CanReachRegion("Paradise Plaza"), CanReachRegion("Al Fresca Plaza"), CanReachLocation("Defeat Jo"), CanReachRegion("Food Court"), CanReachRegion("Entrance Plaza"))
+        # Each survivor counts through their own rescue check, which already
+        # holds their scoop (ScoopSanity), their area and any item or Camera
+        # they need. Counting scoops alone let a seed pass with survivors
+        # that could not be recruited.
+        def _escort_pool(women_only):
+            return [CanReachLocation("Rescue " + _n)
+                    for _sc in SCOOP_SURVIVORS.values() for _n, _f in _sc
+                    if (_f or not women_only) and "Rescue " + _n not in _dropped]
+        _day_gate = And(Has("DAY2_06_AM"), Has("DAY2_11_AM"))
+        world.set_rule(world.multiworld.get_location("Tour Guide - Escort 8 survivors at once", world.player), And(_escort_regions, _day_gate, AtLeast(8, *_escort_pool(False))))
+        world.set_rule(world.multiworld.get_location("The Grateful Eight - Escort 8 female survivors at once", world.player), And(_escort_regions, _day_gate, AtLeast(8, *_escort_pool(True))))
     # Car Keys moves the vehicle challenges behind the key for a vehicle that
     # is actually in the region. Leisure Park parks the sports car and a
     # motorcycle; the Maintenance Tunnels have the sedan and the box truck; the
