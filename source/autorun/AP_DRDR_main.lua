@@ -446,6 +446,9 @@ local function run_slot_connect(slot_data)
             { "PsychoGoalEffects", AP.effects.PsychoGoalEffects.reset_world },
             { "BookSkills", AP.effects.BookSkills.reset_world },
             { "KillTracker", AP.KillTracker.reset_world },
+            { "HandKills", AP.HandKills.reset_world },
+            { "VehicleKills", AP.VehicleKills.reset_world },
+            { "ChallengeTracker", AP.ChallengeTracker.reset_world },
             { "ItemSanity", AP.ItemSanity.reset_world },
             { "AchievementTracker", AP.AchievementTracker.reset_world },
             { "EventTracker", function() AP.EventTracker.reset_sent("slot change") end },
@@ -898,6 +901,11 @@ AP_BRIDGE.AP_REF.on_slot_connected = function(slot_data)
     local ok, err = pcall(function()
         local key = Shared.raw_name(AP_BRIDGE.AP_REF.APSlot or "unknown") .. "|" .. extract_seed(slot_data)
         if last_slot_key and last_slot_key ~= key then
+            -- Kills not yet written belong to the slot being left: into its
+            -- ledger now, before begin_slot_change closes it.
+            for _, t in ipairs({ AP.HandKills, AP.VehicleKills }) do
+                pcall(t.flush)
+            end
             AP_BRIDGE.begin_slot_change()
         end
     end)

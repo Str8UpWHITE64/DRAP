@@ -363,14 +363,19 @@ local function send_pp_sticker_100()
     end
 end
 
+local function reset_thresholds(state)
+    if not state then return end
+    state.last_value = nil
+    if state.reached then
+        for i = 1, #state.reached do
+            state.reached[i] = false
+        end
+    end
+end
+
 local function reset_challenge_progress()
     for _, state in pairs(challenge_state) do
-        state.last_value = nil
-        if state.reached then
-            for i = 1, #state.reached do
-                state.reached[i] = false
-            end
-        end
+        reset_thresholds(state)
     end
 end
 
@@ -504,6 +509,13 @@ end
 ------------------------------------------------------------
 -- Per-frame Update
 ------------------------------------------------------------
+
+--- Only the ledger counters change with the slot. Rechecking the same
+--- loaded save would award its completed challenges to the new slot.
+function M.reset_world()
+    reset_thresholds(challenge_state.zombieKilledHandTotal)
+    reset_thresholds(challenge_state.vehicleKills)
+end
 
 ss_mgr.on_instance_changed = function(old, new)
     save_td = nil

@@ -200,7 +200,25 @@ function M.flush()
     if not L then return false end
     local n = pending
     pending = 0
-    return L.set_section(LEDGER_SECTION, { count = stored(L) + n }) == true
+    local total = stored(L) + n
+    local ok = L.set_section(LEDGER_SECTION, { count = total }) == true
+    M.log(string.format("%d vehicle kill(s) written to the ledger (now %d)%s", n, total, ok and "" or " -- write failed"))
+    return ok
+end
+
+--- A different slot or seed has connected: its count starts at zero. Whatever
+--- the old slot had pending was flushed into its ledger before that closed
+--- (flush), so nothing here belongs to anyone. Not called on a reconnect to
+--- the same slot, nor on the first connect, where debug-mode kills carry in.
+function M.reset_world()
+    pending = 0
+    session = { counted = 0, skipped = 0 }
+    seen = {}
+    noted = {}
+    ride = nil
+    ride_at = nil
+    last_save = 0
+    last_log = 0
 end
 
 --- Car and motorcycle kills this seed, including any not yet written. With no slot

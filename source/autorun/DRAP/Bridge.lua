@@ -1290,7 +1290,19 @@ _G.drap_bridge_force_init = function(slot, seed)
 end
 
 re.on_config_save(function() Ledger.flush() end)
-re.on_script_reset(function() Ledger.flush() end)
+re.on_script_reset(function()
+    if Ledger.is_init() then
+        -- The counters batch recent kills in memory between ledger writes.
+        for _, name in ipairs({ "HandKills", "VehicleKills" }) do
+            local tracker = package.loaded["DRAP/trackers/" .. name]
+            if tracker then
+                local ok, err = pcall(tracker.flush)
+                if not ok then M.log.warn(name .. " flush failed: " .. tostring(err)) end
+            end
+        end
+    end
+    Ledger.flush()
+end)
 
 ------------------------------------------------------------
 -- Game Item Number Mapping
