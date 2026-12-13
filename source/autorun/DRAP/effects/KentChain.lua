@@ -816,6 +816,65 @@ local function rest_record_outside(name)
     end
 end
 
+-- Day 1: leaving Paradise Plaza without meeting Kent sends him back to his spawn point.
+-- The scheduler places him from his NPC record, and the record's position follows his
+-- wandering (measured: 22 m away ten seconds after a re-entry, 75 m after a second trip),
+-- so he came back wherever he had ended up. Once the player has been outside for the settle
+-- time, the record gets the authored position again, the same write reset_npc_record makes.
+-- A met Kent (DONE, or the 0x200 found-at-the-meet bit) and a running shoot (385) belong to
+-- the engine and are never touched; see maintain_record for what moving those cost.
+local RETURN_DAY = "Cut from the Same Cloth"
+local RETURN_MIN_DIST = 1.0
+local record_returned_logged = false
+local function return_record_to_spawn(name)
+    if name ~= RETURN_DAY then return end
+    if outside_since == nil or os.clock() - outside_since < OUTSIDE_SETTLE then
+        record_returned_logged = false
+        return
+    end
+    if flag_check(SHOOT_STARTED_FLAG[name]) ~= false then return end
+    ensure_start_sets()
+    local pos = spawn_pos[name]
+    if not pos then return end
+    local mgr = npc_mgr:get()
+    if not mgr then return end
+    local list
+    pcall(function() list = mgr:get_field("NpcInfoList") end)
+    if not list then return end
+    local n
+    pcall(function() n = list:call("get_Count") end)
+    for i = 0, (n or 0) - 1 do
+        local info
+        pcall(function()
+            local e = list:call("get_Item", i)
+            if e and Shared.to_int(e:get_field("<Name>k__BackingField")) == KENT_STYPE then
+                info = e
+            end
+        end)
+        if info then
+            local scs  = Shared.to_int(Shared.safe(function() return info:get_field("mScoopCheckState") end))
+            local free = Shared.to_int(Shared.safe(function() return info:get_field("mFreeFlag") end))
+            if scs == nil or free == nil or scs == 2 or (free & 0x200) ~= 0 then return end
+            local p = Shared.safe(function() return info:get_field("mPos") end)
+            if not p or p.x == nil then return end
+            local dx, dy, dz = p.x - pos.x, p.y - pos.y, p.z - pos.z
+            local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+            if d <= RETURN_MIN_DIST then return end
+            local v = Vector3f.new(pos.x, pos.y, pos.z)
+            local ok = pcall(function() info:call("setPos", v) end)
+            if not ok then pcall(function() info:set_field("mPos", v) end) end
+            if not record_returned_logged then
+                record_returned_logged = true
+                M.log(string.format(
+                    "Kent's record was %.1f m from his spawn point while the player was outside -- put back",
+                    d))
+            end
+            return
+        end
+    end
+end
+M._test = { track_outside = track_outside, return_record_to_spawn = return_record_to_spawn }
+
 local clears_logged = {}
 local pinned_day = nil
 local function maintain_clears(name)
@@ -1347,6 +1406,7 @@ function M.on_frame()
         if not verify_pending then
             maintain_record(want)
             maintain_clears(want)
+            return_record_to_spawn(want)
             -- Box top-up: a FULL arm wipes the day's box entry flag and
             -- only day 1/3 re-set their own (day 2's start set carries no
             -- entry flag), so an out-of-order day 2 ran boxless. Setting
@@ -1385,6 +1445,7 @@ function M.on_frame()
             verify_pending = false
             maintain_record(want)
             maintain_clears(want)
+            return_record_to_spawn(want)
             want_seen = want
             return
         end
