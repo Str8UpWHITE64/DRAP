@@ -276,6 +276,10 @@ end
 
 local function maybe_fire_location(desc, source, raw_id, extra)
     if not desc then return end
+    -- A meet starts a scene whose own state reads as "no cutscene" for part of
+    -- it; PlayerReady holds for a while from this moment. Every time, even a
+    -- meet already reported (replayed after loading an earlier save).
+    if desc:sub(1, 5) == "Meet " then M.last_meet_at = os.clock() end
     if SENT_DESCRIPTIONS[desc] then return end
 
     SENT_DESCRIPTIONS[desc] = true

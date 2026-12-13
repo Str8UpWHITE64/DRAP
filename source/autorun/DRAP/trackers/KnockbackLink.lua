@@ -341,7 +341,7 @@ function M.apply_received(value, source)
         return
     end
     if type(value) ~= "table" then return end
-    if #held == 0 and PlayerReady.ready() then
+    if #held == 0 and PlayerReady.ready_for_knockback() then
         take_knockback(value.x, value.y, value.z, source)
         return
     end
@@ -356,9 +356,9 @@ function M.apply_received(value, source)
 end
 
 local function release_held()
-    if #held == 0 or not PlayerReady.ready() then return end
+    if #held == 0 then return end
     local now = os.clock()
-    if now < next_release then return end
+    if now < next_release or not PlayerReady.ready_for_knockback() then return end
     next_release = now + RELEASE_GAP
     local k = table.remove(held, 1)
     M.log(string.format("releasing a held knockback (%d still waiting)", #held))

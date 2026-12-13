@@ -39,6 +39,7 @@ local AM_TYPE = "app.solid.gamemastering.AreaManager"
 local active = false
 local who = nil             -- e.g. "Em45" (kinds only, so a hold logs once)
 local next_check = 0
+local started_at = nil      -- os.clock() of the last off -> on edge
 local ended_at = nil        -- os.clock() of the last on -> off edge
 local ended_level = nil     -- the scene it ended in
 local scene_since_end = false   -- a cutscene has started since then
@@ -100,6 +101,7 @@ local function update()
     end
     if now_active ~= active then
         if now_active then
+            started_at = os.clock()
             log("boss fight on: " .. detail)
         else
             log("boss fight off" .. (who and (" (was " .. who .. ")") or ""))
@@ -122,6 +124,11 @@ end)
 --- True while a living psychopath is in the loaded area.
 function M.active()
     return active
+end
+
+--- os.clock() when the current or last fight began, or nil.
+function M.started_at()
+    return started_at
 end
 
 --- True after a fight ended, while Frank is still in that area and the
