@@ -951,7 +951,9 @@ location_tables = {
         DRLocationData("Punisher - Defeat 10 psychopaths", "Milk", DRLocationCategory.CHALLENGE),
         DRLocationData("Psycho Photo - Photograph 4 psychopaths", "Milk", DRLocationCategory.CHALLENGE),
         # Appended: Zombie Jessie killed in the Security Room, the end of The Facts.
-        DRLocationData("Snuff Shot J - Kill Zombie Jessie", "Milk", DRLocationCategory.MAIN_SCOOP),
+        # An Overtime check: it exists on Ending S only and goes with the rest
+        # of them under Exclude OT Checks.
+        DRLocationData("Snuff Shot J - Kill Zombie Jessie", "Milk", DRLocationCategory.OVERTIME_SCOOP),
         # Appended: bare-hand kills, from the save's own counter. The original
         # rows near the top stay commented out so no ID moves.
         DRLocationData("Karate Pro - Kill 50 zombies by hand", "Milk", DRLocationCategory.CHALLENGE),

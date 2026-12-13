@@ -1344,7 +1344,7 @@ def set_rules(world) -> None:
 
         world.set_rule(world.multiworld.get_location("Ending A: Solve all of the cases and be on the helipad at 12pm", world.player), And(CanReachLocation("Complete Memories"), CanReachRegion("Heliport"), Has("DAY2_06_AM"), Has("DAY2_11_AM"), Has("DAY3_00_AM"), Has("DAY3_11_AM"), Has("DAY4_12_PM")))
         # Zombie Jessie waits in the Security Room once every case is done.
-        if world.options.goal.value not in (2, 4):  # not Savior or Psycho
+        if world.options.goal.value == 0:  # Overtime check: Ending S only
             world.set_rule(world.multiworld.get_location("Snuff Shot J - Kill Zombie Jessie", world.player),
                            And(CanReachLocation("Complete Memories"), CanReachRegion("Security Room")))
 
@@ -2110,6 +2110,9 @@ def set_rules(world) -> None:
             _overtime_names.add(
                 "Ending A: Solve all of the cases and be on the helipad at 12pm")
         _overtime_names |= _overtime_only_names(world)
+        # Memories is the chain's anchor and other rules read it, so it stays
+        # a main scoop check and is only held to filler.
+        _overtime_names.add("Complete Memories")
         for location in world.multiworld.get_locations(world.player):
             if location.name in _overtime_names:
                 location.progress_type = LocationProgressType.EXCLUDED
