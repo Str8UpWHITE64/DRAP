@@ -717,7 +717,8 @@ function M.set_save_filename(slot, seed)
     -- characters made json.dump_file fail silently every save.
     save_filename = string.format(
         "./AP_DRDR_Scoops/DRAP_player_stats_%s_%s.json",
-        Shared.sanitize_token(slot or "0"), Shared.sanitize_token(seed or "0"))
+        Ledger.file_key(slot or "0", seed or "0", Shared.sanitize_token),
+        Shared.sanitize_token(seed or "0"))
     log("Save filename: " .. save_filename)
 end
 

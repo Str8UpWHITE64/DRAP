@@ -35,6 +35,7 @@ local RECEIVED_ITEMS = {}
 local RECEIVED_ITEMS_BY_NAME = {}
 local last_item_index = -1
 local RECEIVED_ITEMS_FILE = nil
+local RECEIVED_ITEMS_SLOT = nil   -- raw slot name stored in the file
 
 -- Forward declaration: M.check references save_received_items, defined later.
 local save_received_items
@@ -777,6 +778,9 @@ function M.load_completed_checks()
 
     -- Legacy import source (only consumed when no ledger file exists yet).
     local legacy = nil
+    -- (Same lossy name as ever: the checks file predates the ledger, and
+    -- Ledger.init drops it when that name already holds another slot's run
+    -- or another slot already imported it.)
     local legacy_file = "./AP_DRDR_Items/AP_DRDR_checks_"
         .. safe_filename(ledger_slot) .. "_" .. safe_filename(ledger_seed) .. ".json"
     local probe = io.open(legacy_file, "r")
@@ -791,7 +795,7 @@ function M.load_completed_checks()
         end
     end
 
-    Ledger.init(ledger_slot, ledger_seed, legacy)
+    Ledger.init(ledger_slot, ledger_seed, legacy, legacy_file)
     reconcile_armed_at = os.clock()
 
     -- Merge the pre-connect journal: checks detected before this connect
@@ -1246,7 +1250,7 @@ end
 -- slot-connect fired but somehow didn't reach the set_*_filename calls
 -- (e.g. an unhandled exception earlier in the slot-connect handler).
 function M.force_init_files(slot, seed)
-    slot = slot or (AP_REF and AP_REF.APSlot) or "unknown"
+    slot = Shared.raw_name(slot or (AP_REF and AP_REF.APSlot) or "unknown")
     seed = seed or "unknown"
     M.set_received_items_filename(slot, seed)
     M.set_completed_checks_filename(slot, seed)
@@ -1317,14 +1321,16 @@ end
 
 
 function M.set_received_items_filename(slot_name, seed)
-    local slot = safe_filename(slot_name)
     local sd = safe_filename(seed)
+    local slot = Ledger.file_key(slot_name, seed, safe_filename)
+    RECEIVED_ITEMS_SLOT = tostring(slot_name or "")
     RECEIVED_ITEMS_FILE = "./AP_DRDR_Items/AP_DRDR_items_" .. slot .. "_" .. sd .. ".json"
 end
 
 save_received_items = function()
     if not RECEIVED_ITEMS_FILE then return end
     local data = {
+        slot = RECEIVED_ITEMS_SLOT,
         last_item_index = last_item_index or -1,
         items = RECEIVED_ITEMS or {},
     }
@@ -1352,6 +1358,11 @@ function M.load_received_items()
         return
     end
     local data = Shared.load_json(RECEIVED_ITEMS_FILE, M.log)
+    if data and data.slot ~= nil and tostring(data.slot) ~= RECEIVED_ITEMS_SLOT then
+        M.log.warn("received-items file belongs to slot '" .. tostring(data.slot)
+            .. "', not this one; starting fresh")
+        data = nil
+    end
     if not data then
         M.log("No existing received-items file; starting fresh")
         RECEIVED_ITEMS = {}

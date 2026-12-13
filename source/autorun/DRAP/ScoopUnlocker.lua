@@ -2655,7 +2655,7 @@ function M.set_save_filename(slot, seed)
     -- Sanitized: reserved characters in slot/seed made json.dump_file fail
     -- silently, resetting progress every session.
     save_filename = string.format("./AP_DRDR_Scoops/DRAP_scoops_%s_%s.json",
-        Shared.sanitize_token(slot or "unknown"),
+        Ledger.file_key(slot or "unknown", seed or "unknown", Shared.sanitize_token),
         Shared.sanitize_token(seed or "unknown"))
     M.log("Save filename: " .. save_filename)
 end

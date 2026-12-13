@@ -415,14 +415,18 @@ local function run_slot_connect(slot_data)
     -- depend on whether this seed has Extra PP Stickers.
     require("DRAP/LocationAliases").set_extra_pp(
         type(slot_data) == "table" and slot_data.extra_pp_stickers == true)
-    local slot = Shared.clean_string(AP_BRIDGE.AP_REF.APSlot or "unknown")
+    -- The slot's raw name (all UTF-8 kept) is its identity: files, folders
+    -- and switch detection use it. clean_string would make "A<e acute>" and
+    -- "A<e grave>" both "A"; it is only for what is shown.
+    local slot = Shared.raw_name(AP_BRIDGE.AP_REF.APSlot or "unknown")
+    local slot_label = Shared.clean_string(slot)
     local seed = extract_seed(slot_data)
 
     do
         local client = AP_BRIDGE.AP_REF.APClient
         local number = client and Shared.safe(function() return client:get_player_number() end)
         local players = client and Shared.safe(function() return client:get_players() end)
-        AP.GameLog.connected(seed, slot, number, type(players) == "table" and #players or nil)
+        AP.GameLog.connected(seed, slot_label, number, type(players) == "table" and #players or nil)
     end
 
     -- Another slot in the same session is another world: what NpcTracker
@@ -459,7 +463,7 @@ local function run_slot_connect(slot_data)
 
     -- Before any of the restore below: the mod is dormant until here, and
     -- everything that follows expects to be running for real.
-    Activation.activate("slot " .. slot)
+    Activation.activate("slot " .. slot_label)
 
     -- Bridge persistence FIRST: everything below may consult completed-check
     -- history (e.g. AP_LocationTriggers.setup() bootstraps its counted-entry
@@ -876,7 +880,7 @@ local function run_slot_connect(slot_data)
     -- (Bridge persistence — received items, completed checks, sticker save
     -- file — is initialized at the TOP of this handler, before any consumer.)
 
-    AP.GameLog.config(AP_BRIDGE.AP_REF.APHost, slot, string.format(
+    AP.GameLog.config(AP_BRIDGE.AP_REF.APHost, slot_label, string.format(
         "goal %s, DeathLink %s, DamageLink %s, TrapLink %s, ScoopSanity %s",
         AP.GoalName, deathlink_enabled and "on" or "off",
         damage_link_enabled and "on" or "off", trap_link_enabled and "on" or "off",
@@ -892,7 +896,7 @@ AP_BRIDGE.AP_REF.on_slot_connected = function(slot_data)
     -- Only bookkeeping here: the new slot's items and acks follow in the same
     -- burst, before run_slot_connect, and must not be judged by the old slot.
     local ok, err = pcall(function()
-        local key = Shared.clean_string(AP_BRIDGE.AP_REF.APSlot or "unknown") .. "|" .. extract_seed(slot_data)
+        local key = Shared.raw_name(AP_BRIDGE.AP_REF.APSlot or "unknown") .. "|" .. extract_seed(slot_data)
         if last_slot_key and last_slot_key ~= key then
             AP_BRIDGE.begin_slot_change()
         end

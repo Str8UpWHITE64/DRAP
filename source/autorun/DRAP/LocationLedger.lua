@@ -66,6 +66,11 @@ local function load_valid(path)
     return nil
 end
 
+local function path_for(slot_token, seed_token)
+    return string.format("./AP_DRDR_Items/AP_DRDR_ledger_%s_%s.json",
+        slot_token, seed_token)
+end
+
 local function load_best(path)
     local main = load_valid(path)
     local nxt = load_valid(path .. ".next")
@@ -115,23 +120,99 @@ end
 -- Public API
 ------------------------------------------------------------
 
+local CLAIMS_FILE = "./AP_DRDR_Items/AP_DRDR_legacy_claims.json"
+
+--- Files an older version named by the lossy sanitized slot name belong to
+--- one slot, but several slot names can map to that name. The first slot to
+--- take such a file records it here (file path -> raw slot name) and any
+--- other slot is refused, so two slots never both import the same old file.
+--- @param path string The old file's path
+--- @param raw string The slot's raw name
+--- @return boolean true if the file is (now) this slot's
+function M.claim_legacy(path, raw)
+    local ok, claims = pcall(load_json_if_exists, CLAIMS_FILE)
+    if not ok or type(claims) ~= "table" then claims = {} end
+    local holder = claims[path]
+    if holder ~= nil then return tostring(holder) == raw end
+    claims[path] = raw
+    Shared.save_json(CLAIMS_FILE, claims, 2, log)
+    return true
+end
+
+local DECISIONS = {}   -- raw|seed -> { mode, foreign }, decided once per run
+
+--- Which file naming this slot's run uses. Decided once per slot/seed, the
+--- first time anything asks, so every store (ledger, items, save folder,
+--- trackers) lands under the same key.
+---   "legacy": the run already has a ledger under the lossy sanitized name
+---             and it is this slot's, so the old names are kept and nothing
+---             is orphaned.
+---   "v2":     named by Shared.slot_key (readable name + hash of the raw
+---             name, a namespace old names cannot occupy).
+--- An old ledger is this slot's when the name stored in it is this slot's
+--- name (or its stripped form, which is what older versions stored, or
+--- absent) and no other slot has claimed it.
+--- @return string mode, boolean foreign true if an old ledger of another
+---         slot sits under the lossy name
+function M.storage_mode(slot, seed)
+    local safe_seed = Shared.sanitize_token(seed or "unknown")
+    local raw = tostring(slot or "unknown")
+    local id = raw .. "|" .. safe_seed
+    local d = DECISIONS[id]
+    if not d then
+        d = { "v2", false }
+        if not load_best(path_for(Shared.slot_key(raw), safe_seed)) then
+            local legacy_path = path_for(Shared.sanitize_token(raw), safe_seed)
+            local old = load_best(legacy_path)
+            if old then
+                local owner = old.slot ~= nil and tostring(old.slot) or nil
+                if (owner == nil or owner == raw or owner == Shared.clean_string(raw))
+                    and M.claim_legacy(legacy_path, raw) then
+                    d = { "legacy", false }
+                else
+                    d = { "v2", true }
+                end
+            end
+        end
+        DECISIONS[id] = d
+    end
+    return d[1], d[2]
+end
+
+--- The slot part of a per-slot file name for this run: legacy_fn(slot) for
+--- a run on the old naming, the unique slot key otherwise.
+--- @param legacy_fn function the caller's old naming function
+function M.file_key(slot, seed, legacy_fn)
+    if M.storage_mode(slot, seed) == "legacy" then
+        return legacy_fn(slot)
+    end
+    return Shared.slot_key(slot)
+end
+
 --- Initializes (or re-initializes) the ledger for a slot/seed.
---- @param slot string
+--- @param slot string The raw slot name (Shared.raw_name)
 --- @param seed string
 --- @param legacy_names table|nil Array of location names from the old
 ---        AP_DRDR_checks file, imported once when no ledger file exists.
+--- @param legacy_path string|nil Path of that old file; it is imported only
+---        if no other slot has claimed it.
 --- @return number count of locations in the ledger after init
-function M.init(slot, seed, legacy_names)
-    local safe_slot = Shared.sanitize_token(slot or "unknown")
+function M.init(slot, seed, legacy_names, legacy_path)
     local safe_seed = Shared.sanitize_token(seed or "unknown")
-    FILE = string.format("./AP_DRDR_Items/AP_DRDR_ledger_%s_%s.json",
-        safe_slot, safe_seed)
+    local raw = tostring(slot or "unknown")
+    local mode, foreign = M.storage_mode(slot, seed)
+    local key = (mode == "legacy") and Shared.sanitize_token(raw) or Shared.slot_key(raw)
+    FILE = path_for(key, safe_seed)
     SEED = safe_seed
+    -- The checks file of the pre-ledger era is named by the same lossy
+    -- name; when another slot's ledger already holds that name it is theirs.
+    if foreign then legacy_names = nil end
 
     local data = load_best(FILE)
     if data then
         L = data
         L.schema_version = L.schema_version or SCHEMA_VERSION
+        L.slot = raw
         local moved = migrate_renamed(L)
         if moved > 0 then
             log(string.format("ledger: renamed %d old-name location(s)", moved))
@@ -145,6 +226,10 @@ function M.init(slot, seed, legacy_names)
             locations = {},
         }
         local migrated = 0
+        if legacy_names and legacy_path and not M.claim_legacy(legacy_path, raw) then
+            log("old checks file " .. legacy_path .. " was taken by another slot; not importing")
+            legacy_names = nil
+        end
         for _, name in ipairs(legacy_names or {}) do
             if type(name) == "string" and not L.locations[name] then
                 L.locations[name] = {

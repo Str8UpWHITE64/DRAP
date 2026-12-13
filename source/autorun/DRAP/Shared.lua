@@ -209,37 +209,47 @@ function Shared.to_int(val)
     return math.floor(raw)
 end
 
---- Cleans a string by removing null characters, control characters, and binary garbage
---- @param input any The value to clean
---- @return string The cleaned string
-function Shared.clean_string(input)
-    if input == nil then return "" end
-
+--- Plain Lua string for a value that may be a managed string.
+local function to_text(input)
+    if type(input) == "string" then return input end
     local str
-    if type(input) == "string" then
-        str = input
-    else
-        -- Try to convert managed string properly
-        local mo = sdk.to_managed_object(input)
-        if mo ~= nil then
-            local ok, s = pcall(sdk.to_string, mo)
-            if ok and type(s) == "string" then
-                str = s
-            end
-        end
-        if not str then
-            str = tostring(input)
+    -- Try to convert managed string properly
+    local mo = sdk.to_managed_object(input)
+    if mo ~= nil then
+        local ok, s = pcall(sdk.to_string, mo)
+        if ok and type(s) == "string" then
+            str = s
         end
     end
+    return str or tostring(input)
+end
 
-    -- Truncate at first null character
+--- A name as the server spelled it, for identity: cut at the first NUL and
+--- stripped of control characters, but keeping every UTF-8 byte. Use this
+--- (not clean_string) wherever two names must stay different, such as the
+--- slot a run is filed under; clean_string would turn "A<e acute>" and
+--- "A<e grave>" into the same "A".
+--- @param input any The value to read
+--- @return string
+function Shared.raw_name(input)
+    if input == nil then return "" end
+    local str = to_text(input)
     local null_pos = str:find("%z")
     if null_pos then
         str = str:sub(1, null_pos - 1)
     end
+    return (str:gsub("%c", ""))
+end
 
-    -- Remove any remaining control characters and high-byte garbage
-    str = str:gsub("[%z%c]", "")
+--- Cleans a string by removing null characters, control characters, and binary garbage
+--- (display and logging; not for identity, see raw_name)
+--- @param input any The value to clean
+--- @return string The cleaned string
+function Shared.clean_string(input)
+    if input == nil then return "" end
+    local str = Shared.raw_name(input)
+
+    -- Remove any remaining high-byte garbage
     str = str:gsub("[\128-\255]", "")
 
     return str
@@ -254,6 +264,26 @@ function Shared.sanitize_token(s)
     s = s:gsub("[^%w%-%_%.]", "_")
     s = s:gsub("_+", "_"):gsub("^_+", ""):gsub("_+$", "")
     return s
+end
+
+--- A storage key for a slot name that is unique per raw name.
+--- sanitize_token is lossy ("Player 1", "Player_1" and "Player__1" all
+--- become Player_1, two non-ASCII names both become empty), so any file or
+--- folder named by it alone is shared by slots that differ only in
+--- punctuation. This keeps the readable part and appends a hash of the raw
+--- name (FNV-1a, 32 bit, pure Lua). The "~" before the hash is a character
+--- sanitize_token never produces, so no name an older version filed a run
+--- under (even one literally called "Sam_h3fa7357c") can equal a new key.
+--- @param raw any The slot name as Shared.raw_name returns it
+--- @return string e.g. "Player_1~h1a2b3c4d"
+function Shared.slot_key(raw)
+    local str = tostring(raw == nil and "" or raw)
+    local h = 2166136261
+    for i = 1, #str do
+        h = ((h ~ str:byte(i)) * 16777619) & 0xFFFFFFFF
+    end
+    local readable = Shared.sanitize_token(str):sub(1, 40):gsub("_+$", "")
+    return readable .. "~" .. string.format("h%08x", h)
 end
 
 ------------------------------------------------------------

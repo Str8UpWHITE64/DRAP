@@ -131,7 +131,7 @@ function M.set_save_filename(slot_name, seed)
         return tostring(s):gsub("[^%w%-_]", "_"):sub(1, 32)
     end
 
-    local slot = safe_fn(slot_name)
+    local slot = Ledger.file_key(slot_name, seed, safe_fn)
     local sd = safe_fn(seed)
     CAPTURED_JSON_FILE = "./" .. CAPTURED_JSON_DIR .. "/AP_DRDR_stickers_" .. slot .. "_" .. sd .. ".json"
     M.log("Sticker save file: " .. CAPTURED_JSON_FILE)
