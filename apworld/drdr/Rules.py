@@ -1159,8 +1159,11 @@ def set_rules(world) -> None:
                 _rule = And(_rule, *_needs) if _regions else And(*_needs)
             if world.options.restricted_item_mode and _name == ITEM_SANITY_SAW_BLADE:
                 _boxes = [r for r in _regions if r not in ITEM_SANITY_SAW_BLADE_SHELF]
-                _rule = Or(item_sanity_rule(list(ITEM_SANITY_SAW_BLADE_SHELF), ep_shutter, _jessie, _after_sean),
-                           And(Has("Toolbox"), item_sanity_rule(_boxes, ep_shutter, _jessie, _after_sean)))
+                _shelf = item_sanity_rule(list(ITEM_SANITY_SAW_BLADE_SHELF), ep_shutter, _jessie, _after_sean)
+                _box_areas = item_sanity_rule(_boxes, ep_shutter, _jessie, _after_sean)
+                # Glitched: a Toolbox can be kicked open without picking it
+                # up, so the Toolbox item is not needed for the blades in it.
+                _rule = Or(_shelf, or_glitched(And(Has("Toolbox"), _box_areas), _box_areas))
             # Glitched: what lies in the Rooftop's and Entrance Plaza's
             # layouts can be taken during the opening sequence, before any
             # key or Jessie. Only the types the opening is known to hold.
