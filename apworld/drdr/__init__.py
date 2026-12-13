@@ -1046,6 +1046,10 @@ class DRWorld(World):
         elif name == "Queen" and self.options.scoop_sanity:
             # Gates queen spawning, so state.has must be able to see it.
             item_classification = ItemClassification.progression
+        elif name == "Propane Tank" and self.options.restricted_item_mode:
+            # The Restricted RPG blend asks for the tank sent (on any goal), so state.has
+            # must see it.
+            item_classification = ItemClassification.progression
         elif name in ("Mega Buster", "Fire Extinguisher"):
             # The RPG rule asks whether each blender ingredient is obtainable
             # in every mode -- "sent it OR can walk to it" without Restricted,

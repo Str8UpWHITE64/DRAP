@@ -1719,10 +1719,12 @@ def set_rules(world) -> None:
                       _obtainable("Fire Extinguisher", *FIRE_EXTINGUISHER_AREAS),
                       *_rpg_common, _rpg_kill_area)
     # A Propane Tank and a Handgun, both in Al Fresca Plaza and Colby's.
-    # Restricted Items still needs the Handgun sent.
+    # Restricted Items needs both sent: the tank cannot be picked up
+    # otherwise, and a seed whose pool holds no tank has no such route. (The
+    # Molotov Cocktail recipe is no extra route: a Molotov is itself blended.)
     _rpg_propane = [Or(CanReachRegion("Al Fresca Plaza"), CanReachRegion("Colby's Movieland"))]
     if _restricted:
-        _rpg_propane.append(Has("Handgun"))
+        _rpg_propane += [Has("Propane Tank"), Has("Handgun")]
     _rpg_propane = And(*_rpg_propane, *_rpg_common, _rpg_kill_area)
     _rpg_blend = Or(_rpg_buster, _rpg_propane)
 
