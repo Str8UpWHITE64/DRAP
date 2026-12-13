@@ -60,15 +60,26 @@ local function draw_logo(disp, alpha)
     end
 end
 
+-- Top of the first credits line. The last line's top sits at 0.955 of the height
+-- at most, and always at least two line heights above 0.97, so the descenders of
+-- p and g and the window's own minimum height stay on screen at any resolution.
+local function credits_top(disp, line_h)
+    local last = math.min(disp.y * 0.955, disp.y * 0.97 - 2 * line_h)
+    return last - (#CREDITS - 1) * line_h
+end
+
 local function draw_credits(disp)
     local line_h = imgui.calc_text_size(CREDITS[1]).y
-    local y = disp.y * 0.955 - (#CREDITS - 1) * line_h
+    local y = credits_top(disp, line_h)
     for i, text in ipairs(CREDITS) do
         local w = imgui.calc_text_size(text).x
         imgui.set_next_window_pos(Vector2f.new(disp.x / 2 - w / 2, y + (i - 1) * line_h))
         imgui.begin_window("##drap_title_credits" .. i, nil, FLAGS)
         imgui.push_style_var(14, Vector2f.new(0, 0))   -- no window padding
         imgui.text_colored(text, 0xFFE6E6E6)
+        -- A blank line under the text: the window is sized to its contents and
+        -- otherwise ends at the baseline, cutting off the bottom of p and g.
+        imgui.text(" ")
         imgui.pop_style_var(1)
         imgui.end_window()
     end
@@ -116,6 +127,11 @@ function M.on_frame()
     if not logged_shown then
         logged_shown = true
         M.log(string.format("title screen: drawing at display %dx%d", disp.x, disp.y))
+        local lh = imgui.calc_text_size(CREDITS[1]).y
+        local top = credits_top(disp, lh)
+        local need = top + (#CREDITS - 1) * lh + 2 * lh   -- last line's top plus two line heights
+        M.log(string.format("credits layout: line_h %.1f, first top %.1f, last needs %.1f of %d, descender room %s",
+            lh, top, need, disp.y, need <= disp.y * 0.97 + 0.01 and "ok" or "short"))
     end
     local alpha = game_logo_alpha()
     note_alpha(alpha)
