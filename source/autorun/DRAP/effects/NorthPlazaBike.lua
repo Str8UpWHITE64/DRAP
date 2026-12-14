@@ -1,5 +1,5 @@
 -- DRAP/effects/NorthPlazaBike.lua
--- Keep the North Plaza motorcycle there from Meet Jessie on.
+-- ScoopSanity: keep the North Plaza motorcycle there from Meet Jessie on.
 --
 -- The bike is the only entry of one item layout, which the game loads in
 -- GameFlow mode: only while the game flow equals one of the numbers its
@@ -12,6 +12,10 @@
 -- which loads at any flow. The area builds its registors afresh on every load,
 -- so the write is repeated while North Plaza is loaded. The layout's own
 -- once-flag is left alone, as are the car keys (VehicleGate).
+--
+-- Without ScoopSanity this does nothing: the story runs in order, the bike
+-- spawns from Girl Hunting on as in vanilla, and the apworld's logic expects
+-- exactly that.
 --
 -- Overtime is left to the game: its flows run in order there, as in vanilla,
 -- and the bike comes and goes exactly as it does without the mod.
@@ -34,6 +38,13 @@ local function met_jessie()
     if not (su and su.has_met_jessie) then return false end
     local ok, met = pcall(su.has_met_jessie)
     return ok and met == true
+end
+
+local function scoop_sanity_on()
+    local su = _G.AP and _G.AP.ScoopUnlocker
+    if not (su and su.is_scoop_sanity_enabled) then return false end
+    local ok, on = pcall(su.is_scoop_sanity_enabled)
+    return ok and on == true
 end
 
 local function in_overtime()
@@ -68,6 +79,7 @@ end
 function M.on_frame()
     if not M:should_run() then return end
     if not Shared.is_in_game() then return end
+    if not scoop_sanity_on() then return end
     if not met_jessie() then return end
     if in_overtime() then return end
     for _, reg in ipairs(registors()) do
