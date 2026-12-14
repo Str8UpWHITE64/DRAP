@@ -980,10 +980,18 @@ def set_rules(world) -> None:
 
     def _car_in(area):
         """A car to run zombies over in `area`: a key for one parked there.
-        Not the convicts' Humvee, and not a car driven in from elsewhere."""
+        Not the convicts' Humvee. Leisure Park also takes the Tunnel's sedan
+        or truck driven up the ramp, the same drive the vehicle jump uses."""
         if area == "North Plaza":
             return _north_plaza_bike()
-        return And(CanReachRegion(area), Or(*[Has(k) for k in KILL_CAR_KEYS[area]]))
+        _parked = And(CanReachRegion(area), Or(*[Has(k) for k in KILL_CAR_KEYS[area]]))
+        if area == "Leisure Park" and not world.options.door_randomizer:
+            _ramp = (Has("Leisure Park - Maintenance Tunnel Key")
+                     if world.options.split_keys else _ramp_to_park)
+            return Or(_parked, And(CanReachRegion("Maintenance Tunnel"),
+                                   Or(*[Has(k) for k in KILL_CAR_KEYS["Maintenance Tunnel"]]),
+                                   CanReachRegion("Leisure Park"), _ramp))
+        return _parked
 
     # Zombie kill checks. They sit in their own region, so every one needs its
     # rule spelled out -- see the note in Locations.py.
@@ -1008,7 +1016,7 @@ def set_rules(world) -> None:
         if world.options.car_keys:
             _car_from = KILL_CAR_FROM.get(_kill_region)
             if _car_from is not None and _threshold >= _car_from:
-                _parts.append(Or(*[Has(k) for k in KILL_CAR_KEYS[_kill_region]]))
+                _parts.append(_car_in(_kill_region))
 
         # Something to kill with, and the Queen on top from 2000.
         #
@@ -1056,7 +1064,14 @@ def set_rules(world) -> None:
                         Has("Book [Blender Manual]"), CanReachRegion("Paradise Plaza")))
                 _parts.append(_armed)
 
-        return _parts[0] if len(_parts) == 1 else And(*_parts)
+        _rule = _parts[0] if len(_parts) == 1 else And(*_parts)
+        # A car usable in Leisure Park covers the first 500 kills and their
+        # milestones even before the on-foot route has enough region points.
+        if _kill_region == "Leisure Park" and _threshold <= 500:
+            _lp_car = (_car_in("Leisure Park") if world.options.car_keys
+                       else And(CanReachRegion("Leisure Park"), CanReachRegion("Maintenance Tunnel")))
+            return Or(_rule, _lp_car)
+        return _rule
 
     for _kill_name, _kill_region in ZOMBIE_KILL_REGION_OF.items():
         try:
