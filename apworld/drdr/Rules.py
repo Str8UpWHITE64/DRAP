@@ -152,10 +152,8 @@ KILL_QUEEN_FROM = 2000
 # because the areas do -- Leisure Park tops out at 10000 and the Tunnel at
 # 27594, so the Tunnel can afford to start later.
 #
-# The convicts' Humvee is deliberately not listed even though it sits in
-# Leisure Park: it only exists once the convicts have spawned and been killed,
-# which under ScoopSanity waits on their scoop. Putting it here would let the
-# fill assume a vehicle the player may not be able to reach yet.
+# Only vehicles available on arrival belong here. The convicts' Humvee
+# has a separate rule in _car_in because it requires winning the fight.
 KILL_CAR_FROM = {
     "Leisure Park": 1000,
     "Maintenance Tunnel": 2000,
@@ -980,12 +978,22 @@ def set_rules(world) -> None:
 
     def _car_in(area):
         """A car to run zombies over in `area`: a key for one parked there.
-        Not the convicts' Humvee. Leisure Park also takes the Tunnel's sedan
+        Leisure Park also takes the convicts' Humvee and the Tunnel's sedan
         or truck driven up the ramp, the same drive the vehicle jump uses."""
         if area == "North Plaza":
             return _north_plaza_bike()
         _parked = And(CanReachRegion(area), Or(*[Has(k) for k in KILL_CAR_KEYS[area]]))
-        if area == "Leisure Park" and not world.options.door_randomizer:
+        if area != "Leisure Park":
+            return _parked
+
+        # The Humvee stays in the lot after the fight. It cannot supply
+        # the weapon needed to win that fight. Spitter Only starts armed.
+        _humvee = And(CanReachRegion(area), Has("Convict Humvee Key"),
+                      CanReachLocation("Defeat the convicts"))
+        if world.options.restricted_item_mode and not world.spitter_only:
+            _humvee = And(_humvee, _kill_weapon_rule(area))
+        _parked = Or(_parked, _humvee)
+        if not world.options.door_randomizer:
             _ramp = (Has("Leisure Park - Maintenance Tunnel Key")
                      if world.options.split_keys else _ramp_to_park)
             return Or(_parked, And(CanReachRegion("Maintenance Tunnel"),
