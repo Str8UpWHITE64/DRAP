@@ -970,10 +970,10 @@ def set_rules(world) -> None:
                       _level_points(level))
 
     def _north_plaza_bike():
-        """The North Plaza motorcycle. The mod parks it there once Girl
-        Hunting is under way, which ScoopSanity hands out as an item and
-        otherwise means getting through the scoop itself."""
-        _bike = And(Has("Motorcycle Key"), CanReachRegion("North Plaza"))
+        """North Plaza's bike follows the same story gate with or without keys."""
+        _bike = CanReachRegion("North Plaza")
+        if world.options.car_keys:
+            _bike = And(Has("Motorcycle Key"), _bike)
         if not world.options.scoop_sanity:
             _bike = And(_bike, CanReachLocation("Complete Girl Hunting"))
         return _bike
@@ -1069,7 +1069,7 @@ def set_rules(world) -> None:
         # milestones even before the on-foot route has enough region points.
         if _kill_region == "Leisure Park" and _threshold <= 500:
             _lp_car = (_car_in("Leisure Park") if world.options.car_keys
-                       else And(CanReachRegion("Leisure Park"), CanReachRegion("Maintenance Tunnel")))
+                       else CanReachRegion("Leisure Park"))
             return Or(_rule, _lp_car)
         return _rule
 
@@ -1834,7 +1834,8 @@ def set_rules(world) -> None:
                         _north_plaza_bike())
     else:
         _jump_rule = CanReachRegion("Leisure Park")
-        _kill_rule = CanReachRegion("Maintenance Tunnel")
+        _kill_rule = Or(CanReachRegion("Maintenance Tunnel"), CanReachRegion("Leisure Park"),
+                        _north_plaza_bike())
     world.set_rule(world.multiworld.get_location("Stunt Rider - Jump a vehicle 33 feet", world.player), _jump_rule)
     if "Strike! - Bowl over 5 zombies with one ball" not in _dropped:
         world.set_rule(world.multiworld.get_location("Strike! - Bowl over 5 zombies with one ball", world.player), (And(Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Wonderland Plaza")), Has("Bowling Ball")) if world.options.restricted_item_mode else Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Wonderland Plaza"), And(Has("Bowling Ball"), Or(CanReachRegion("Paradise Plaza"), CanReachRegion("Entrance Plaza"))))))

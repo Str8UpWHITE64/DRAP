@@ -74,6 +74,10 @@ Music Shuffle is described in [Custom music](MUSIC.md). The goals are described 
 | `dlc_outfits_enabled` | DLC Outfits Enabled | false | The costume randomizer can also pick the 20 DLC outfits. Leave it off unless you own the DLC. |
 | `music_shuffle` | Music Shuffle | false | Shuffles the game's music in two groups, Mall Music and Action Music. See [Custom music](MUSIC.md). |
 
+## Vehicles without Car Keys
+
+With Car Keys off, reaching Leisure Park puts its first 500 zombie kills in logic, including KillSanity checks. Road Rage and Road Warrior also become available through any of three routes. Reach Leisure Park, reach the Maintenance Tunnel, or reach North Plaza for its motorcycle. Without ScoopSanity, the North Plaza route also requires access to Complete Girl Hunting.
+
 ## Guaranteed Items
 
 `guaranteed_items` takes item names with a number of copies:
