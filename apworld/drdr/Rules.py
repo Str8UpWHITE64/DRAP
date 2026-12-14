@@ -1951,10 +1951,12 @@ def set_rules(world) -> None:
     # slot nobody can identify (#14).
     # Glitched: the opening sequence has a drop high enough.
     world.set_rule(world.multiworld.get_location("Freefall - Drop from 16 feet", world.player), or_glitched(CanReachRegion("Warehouse"), True_()))
-    # Bare-hand kills need only zombies, and Paradise Plaza has plenty.
+    # Bare-hand kills need only zombies, so any part of the mall with them
+    # will do: with Door Randomizer on, Paradise Plaza can come late.
     for _hand in ("Karate Pro - Kill 50 zombies by hand", "Karate Champ - Kill 100 zombies by hand"):
         if _hand not in _dropped:
-            world.set_rule(world.multiworld.get_location(_hand, world.player), CanReachRegion("Paradise Plaza"))
+            world.set_rule(world.multiworld.get_location(_hand, world.player),
+                           Or(*[CanReachRegion(r) for r in ZOMBIE_KILL_TIERS]))
     # Ten zombies in novelty masks. The Ghoul mask is stocked in Entrance
     # Plaza, the other three in Paradise Plaza; either plaza has the zombies.
     if "Costume Party - Put novelty masks on 10 zombies" not in _dropped:
