@@ -1879,6 +1879,9 @@ end
 -- Scoop name -> AP item it waits for. Filled from slot_data (set_camera_item).
 -- A field, not a local: this chunk is at Lua's 200-local limit.
 M.item_requirements = {}
+-- Scoop name -> function naming what it still waits for, or nil when it can
+-- start. Filled from slot_data (set_outtake_gate).
+M.scoop_holds = {}
 
 State.init({
     scoop_data = SCOOP_DATA,
@@ -1891,6 +1894,7 @@ State.init({
     -- exist under Split Keys. Its required_regions already include Carlito's
     -- Hideout, and reaching that asks the right question in every mode.
     item_requirements = M.item_requirements,
+    scoop_holds = M.scoop_holds,
     chain_final = "The Facts",
     log = M.log,
     now = os.clock,
@@ -2701,6 +2705,45 @@ function M.set_camera_item(on)
     M.item_requirements["Cut from the Same Cloth"] = need
     M.item_requirements["Photo Challenge"] = need
     M.item_requirements["Gun Shop Standoff"] = need
+end
+
+--- Restricted Item Mode: Kent's day 2 wants a 500 PP outtake photo, so it
+--- waits until the player has a way to take one. The same ways the logic
+--- counts (Rules.py, Meet Kent on day 2): a novelty mask, or the shot Ronald,
+--- Gil or a beaten Paul gives. Spitter Only cannot use a mask, and Ronald and
+--- Gil turn hostile in Psycho.
+function M.set_outtake_gate(on, spitter_only)
+    if on ~= true then
+        M.scoop_holds["Photo Challenge"] = nil
+        return
+    end
+    M.scoop_holds["Photo Challenge"] = function()
+        local bridge = AP and AP.AP_BRIDGE
+        if not (bridge and bridge.has_item_name) then return nil end
+        local function has(name) return bridge.has_item_name(name) == true end
+        local function reach(code)
+            local dsl = AP and AP.DoorSceneLock
+            return not (dsl and dsl.can_reach_area) or dsl.can_reach_area(code) == true
+        end
+        if not spitter_only then
+            if has("Novelty Mask (Bear)") or has("Novelty Mask (Servbot)") or has("Novelty Mask (Horse)") then
+                return nil
+            end
+            if has("Novelty Mask (Ghoul)") and reach("s100") then return nil end
+        end
+        if not AP.PsychoMode then
+            if has("Restaurant Man") then return nil end
+            if has("The Drunkard") and reach("sa00") then return nil end
+        end
+        if bridge.has_completed_check and bridge.has_completed_check("Defeat Paul") then return nil end
+        -- The Scoops tab shows this: only the ways this seed allows.
+        if AP.PsychoMode then
+            return spitter_only and "an outtake photo (beat Paul)"
+                or "an outtake photo (a Novelty Mask, or beat Paul)"
+        end
+        return spitter_only and "an outtake photo (Ronald, Gil, or beat Paul)"
+            or "an outtake photo (a Novelty Mask, Ronald, Gil, or beat Paul)"
+    end
 end
 
 --- new_world: only a different slot or seed forgets the copies counted so

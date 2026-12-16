@@ -591,6 +591,7 @@ local function run_slot_connect(slot_data)
     AP.ScoopUnlocker.set_spitter_only_enabled(spitter_only_enabled)
     AP.ScoopUnlocker.set_kent_progression(type(slot_data) == "table" and slot_data.kent_progression or nil, slot_changed)
     AP.ScoopUnlocker.set_camera_item(type(slot_data) == "table" and slot_data.camera_item == true)
+    AP.ScoopUnlocker.set_outtake_gate(restricted_item_mode_enabled, spitter_only_enabled)
     log("Spitter Only enabled=" .. tostring(spitter_only_enabled))
 
     -- Door Randomizer option

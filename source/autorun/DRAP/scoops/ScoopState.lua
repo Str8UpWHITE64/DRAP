@@ -267,6 +267,15 @@ function M.has_flag_prerequisites_met(scoop_name)
     return false, flag_list
 end
 
+-- What a scoop still waits for, or nil: its required item, then its hold (a
+-- function naming what is missing, for a need more than one item can meet).
+local function missing_item(scoop_name)
+    local item = cfg.item_requirements[scoop_name]
+    if item and not cfg.has_item(item) then return item end
+    local hold = cfg.scoop_holds and cfg.scoop_holds[scoop_name]
+    return hold and hold() or nil
+end
+
 function M.is_item_deferred(scoop_name)
     return poll_deferred[scoop_name] == "item"
 end
@@ -280,9 +289,7 @@ end
 function M.deferred_item(scoop_name)
     if poll_deferred[scoop_name] ~= "item" then return nil end
     if M.received[scoop_name] then return nil end
-    local item = cfg.item_requirements[scoop_name]
-    if item and not cfg.has_item(item) then return item end
-    return nil
+    return missing_item(scoop_name)
 end
 
 function M.get_poll_deferred()
@@ -642,8 +649,8 @@ function M.request_unlock(scoop_name)
         return false, "flag_prereq"
     end
 
-    local item = cfg.item_requirements[scoop_name]
-    if item and not cfg.has_item(item) then
+    local item = missing_item(scoop_name)
+    if item then
         poll_deferred[scoop_name] = "item"
         cfg.log(string.format("Item deferred: '%s' -- waiting for '%s'", scoop_name, item))
         return false, "item"
@@ -696,8 +703,7 @@ function M.poll_deferred_retries()
             elseif reason == "flag_prereq" then
                 ready = M.has_flag_prerequisites_met(scoop_name)
             elseif reason == "item" then
-                local item = cfg.item_requirements[scoop_name]
-                ready = item and cfg.has_item(item)
+                ready = missing_item(scoop_name) == nil
             elseif reason == "split_key" then
                 ready = true
                 for _, key in ipairs(cfg.split_key_doors[scoop_name] or {}) do
@@ -755,19 +761,22 @@ local function try_advance_conflict_group(completed_name)
     -- should play day 3 after day 2 completes (field report 2026-08-21).
     -- Members without a recorded ordinal (restored older state) fall back
     -- behind ordered ones, keeping relative list order among themselves.
-    local best, best_seq
+    -- One that has to wait for something (an item, a region) keeps waiting on
+    -- its own and the next in line gets its turn: what it waits for may be
+    -- behind that one.
+    local pending, seq = {}, {}
     for i, member in ipairs(info.members) do
         if member ~= completed_name and M.ap_received[member] and not M.completed[member] then
-            local seq = ap_receipt_seq[member] or (1e9 + i)
-            if not best or seq < best_seq then
-                best, best_seq = member, seq
-            end
+            if M.received[member] then return end     -- already running
+            seq[member] = ap_receipt_seq[member] or (1e9 + i)
+            pending[#pending + 1] = member
         end
     end
-    if best and not M.received[best] then
+    table.sort(pending, function(a, b) return seq[a] < seq[b] end)
+    for _, member in ipairs(pending) do
         cfg.log(string.format("Conflict group '%s': '%s' completed -> unlocking '%s' (receipt order)",
-            info.group, completed_name, best))
-        M.request_unlock(best)
+            info.group, completed_name, member))
+        if M.request_unlock(member) then return end
     end
 end
 
