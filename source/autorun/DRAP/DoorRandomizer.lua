@@ -1570,7 +1570,17 @@ function M.resolve_destination(level_path, vanilla_jump_name, hit_data_obj)
     local door_id = tostring(level_path) .. "|" .. tostring(vanilla_jump_name)
                     .. "|door" .. tostring(door_no)
     -- Same rule as the jump hook: a suppressed door goes to its vanilla target.
-    local redirect = (randomization_enabled and not suppressed) and live_redirect(door_id) or nil
+    local shuffling = randomization_enabled and not suppressed
+    local redirect = shuffling and live_redirect(door_id) or nil
+    -- Entrance Plaza's Security Room door names the dummy room s138, and the
+    -- shuffle lists it under s136. The crossing (SceneFixups) reads it that
+    -- way, so the lock and the signs have to as well, or the door is judged
+    -- as the Security Room's, which never needs a key.
+    if shuffling and not redirect and door_id == "SCN_s100|s138|door0" then
+        local real_id = "SCN_s100|s136|door0"
+        redirect = live_redirect(real_id)
+        if redirect then door_id = real_id end
+    end
     if redirect and redirect.target_area then
         return tostring(redirect.target_area), door_id
     end
