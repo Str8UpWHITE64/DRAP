@@ -571,6 +571,10 @@ ITEM_SANITY_HIDEOUT = "Cultists' Hideout"
 # not wait for her; every other type does.
 ITEM_SANITY_BEFORE_JESSIE = ("Security Room", "Rooftop")
 
+# Areas that place an item type where only glitched logic should count it.
+# Leisure Park's Apple is very hard to get to.
+ITEM_SANITY_GLITCHED_REGIONS = {"Pick up Apple": ("Leisure Park",)}
+
 # Saw Blades come from breaking a Toolbox, except the one on the shelf in
 # Crislip's. Restricted refuses the Toolbox pickup, so the blades behind it
 # need the Toolbox item too.
@@ -1171,8 +1175,12 @@ def set_rules(world) -> None:
                     _rule = And(_rule, Has(_name[len("Pick up "):]))
                 world.set_rule(world.multiworld.get_location(_name, world.player), _rule)
                 continue
-            _rule = (item_sanity_rule(_regions, ep_shutter, _jessie, _after_sean, _after_kent)
+            _hard = ITEM_SANITY_GLITCHED_REGIONS.get(_name, ())
+            _rule = (item_sanity_rule([_r for _r in _regions if _r not in _hard],
+                                      ep_shutter, _jessie, _after_sean, _after_kent)
                      if _regions else True_())
+            if _hard:
+                _rule = or_glitched(_rule, item_sanity_rule(list(_hard), ep_shutter, _jessie))
             # Beside an area: the location a dish, part or drop comes from, and
             # the AP items that stand in for a source the world does not offer.
             _needs = ([CanReachLocation(_l) for _l in ITEM_SANITY_REQUIRES_LOCATIONS.get(_name, ())]
@@ -2015,7 +2023,9 @@ def set_rules(world) -> None:
     # the branch belongs here rather than inside the rule.
     _ride_rule = CanReachRegion("Maintenance Tunnel")
     if _zombie_ride_is_pool_item:
-        _ride_rule = And(_ride_rule, Has("Zombie Ride"))
+        # Glitched: there are zombies to ride all over the mall, so the move
+        # alone is enough.
+        _ride_rule = or_glitched(And(_ride_rule, Has("Zombie Ride")), Has("Zombie Ride"))
     world.set_rule(world.multiworld.get_location("Zombie Road - Ride zombies for 33 feet", world.player),
                   _ride_rule)
     # Glitched: the clothing layouts give Entrance, Paradise and Wonderland
