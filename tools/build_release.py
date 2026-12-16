@@ -103,7 +103,7 @@ def build_apworld():
     return dst
 
 
-DLL_SHA_PREFIX = "4598ad78"          # lua-apclientpp built against Lua 5.4.3
+DLL_SHA_PREFIX = "39c71686"          # lua-apclientpp built against Lua 5.4.3
 MANIFEST_CONTAINER_VERSION = 7
 FORBIDDEN_IN_ZIP = ("DRAP_dev", "DRAP_DevControl", "devctl", "/probes/", "/debug/", "__pycache__",
                     ".pyc", ".git/", "investigation/", "source/dev")
