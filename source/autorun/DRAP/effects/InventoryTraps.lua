@@ -422,6 +422,7 @@ re.on_frame(function()
     end
     local owed = Shared.safe(function()
         return TrapBank.banked(BUTTERFINGERS) + TrapBank.banked(VANISH)
+            + TrapBank.pending_links()
     end) or 0
     if active or owed > 0 then
         track_hands()
