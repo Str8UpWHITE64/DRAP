@@ -52,7 +52,9 @@ local PP_BASE_FALLBACK = 5000
 local RESPAWN_SETTLE_S = 0.5     -- after an area change, before spawning
 local LOAD_QUIET_S = 0.5         -- and the area's Om set must have stayed loaded this long
 local FIND_TIMEOUT_S = 10.0      -- a requested sticker must appear within this
-local OM_LIST_WAIT_S = 20.0      -- how long to wait for the area's Om list before using the player's folder
+-- The area's Om list must have been empty this long before the player's folder is used instead. Areas fill it within
+-- 1.5 s of the change; Carlito's Hideout (s401) sometimes has no objects at all, and its list then stays empty.
+local OM_LIST_WAIT_S = 3.0
 local MAINT_INTERVAL_S = 0.5     -- steady state
 local FAST_INTERVAL_S = 0.1      -- while an area's stickers are still being spawned
 -- PP (the camera's percentage readout x 5000): getPpScoreRate = (share of the photo sphere's screen rect inside the
@@ -87,6 +89,7 @@ local area_index, area_since = nil, 0
 local next_maint = 0
 local want_fast = false          -- some sticker of this area is not live yet
 local quiet_since = nil          -- since when the area's Om set has not been loading
+local om_seen = nil              -- when the area's Om list last held an object
 local area_timing = nil          -- per area change: when it was seen, when loading went quiet, first spawn
 local seal_ready = false
 local photo = { mode = nil, armed = false, stale = {} }
@@ -380,8 +383,11 @@ local function request_spawn(r)
     local p = r.Pos
     local folder, where = om_folder()
     -- The area's Om list is empty until the area has loaded its objects; a sticker put in the player's folder then
-    -- never shows. Wait for the list (a few seconds at most, for an area that really has none).
-    if where ~= "omlist" and os.clock() - area_since < OM_LIST_WAIT_S then return false, "wait" end
+    -- never shows. It is empty again just before an area change, when nothing should be spawned. So wait, counting from
+    -- the last time the list held anything, and only an area that really has no objects gets the player's folder.
+    if where ~= "omlist" and os.clock() - math.max(area_since, quiet_since or 0, om_seen or 0) < OM_LIST_WAIT_S then
+        return false, "wait"
+    end
     local known = {}
     for _, c in ipairs(scene_stickers()) do local a = addr(c); if a then known[a] = true end end
     local ok, err = pcall(function()
@@ -491,7 +497,7 @@ local function maintain()
     if idx ~= area_index then
         area_index, area_since = idx, os.clock()
         live, go_to_number, doomed = {}, {}, {}
-        quiet_since = nil
+        quiet_since, om_seen = nil, nil
         area_timing = { quiet = nil, first = nil }
         return
     end
@@ -525,6 +531,8 @@ local function maintain()
     end
     if now - area_since < RESPAWN_SETTLE_S or now - quiet_since < LOAD_QUIET_S then want_fast = true; return end
     want_fast = false
+    local _, where = om_folder()
+    if where == "omlist" then om_seen = now end
     local extras = false
     for _, e in pairs(live) do if not e.row.Visual then extras = true; break end end
     if extras then verify_scoop_points() end
@@ -557,6 +565,7 @@ local function maintain()
                     if e.addr then go_to_number[e.addr] = nil end
                     live[r.Number] = nil
                     stats.respawned = stats.respawned + 1
+                    om_seen = os.clock()    -- the area may be going: wait afresh before using the player's folder
                 else
                     if not r.Visual and not (seal_ready and scoop_ready) then ensure_seal_row(e.attr) end
                     settle(r.Number, e)
