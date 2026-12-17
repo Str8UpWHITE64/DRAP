@@ -471,8 +471,13 @@ class AtLeast(NestedRule["DRWorld"], game="Dead Rising Deluxe Remaster"):
 
 
 def get_reachable_region_points(state, player: int) -> int:
-    return sum(value for region, value in REGION_LEVEL_VALUES.items()
-               if state.can_reach_region(region, player))
+    # Same answer as asking can_reach_region for each valued region, from one
+    # refresh of the state's reachable set. This runs for every kill check on
+    # every sweep, so the per-region lookups added up.
+    if state.stale[player]:
+        state.update_reachable_regions(player)
+    return sum(REGION_LEVEL_VALUES.get(region.name, 0)
+               for region in state.reachable_regions[player])
 
 @dataclasses.dataclass()
 class RegionPointsAtLeast(Rule["DRWorld"], game="Dead Rising Deluxe Remaster"):
@@ -1098,16 +1103,23 @@ def set_rules(world) -> None:
     for _region, _top in getattr(world, "kill_sanity_tops", {}).items():
         _bands = sorted(ZOMBIE_KILL_TIERS[_region]["genocide"])
         _band_rules = {}
+        # Resolving a rule walks its whole tree, so a band is resolved once
+        # (by the first kill in it) and its other kills take that result.
+        _band_resolved = {}
         for _n in range(1, _top + 1):
             _band = next(_b for _b in _bands if _b >= _n)
             _rule = _band_rules.get(_band)
             if _rule is None:
                 _rule = _area_kill_rule(_region, _band)
                 _band_rules[_band] = _rule
-            world.set_rule(
-                world.multiworld.get_location(
-                    kill_sanity_location_name(_n, _region), world.player),
-                _rule)
+            _spot = world.multiworld.get_location(
+                kill_sanity_location_name(_n, _region), world.player)
+            _done = _band_resolved.get(_band)
+            if _done is not None and camera_gate(world, _spot, _rule) is _rule:
+                _spot.access_rule = _done
+                continue
+            world.set_rule(_spot, _rule)
+            _band_resolved[_band] = _spot.access_rule
 
     # ItemSanity: the first pickup of an item type needs any area whose
     # default layouts place it. Those files load all through the 72 hours,

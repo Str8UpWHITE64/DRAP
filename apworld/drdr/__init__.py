@@ -597,14 +597,24 @@ class DRWorld(World):
         return self.REGION_OVERRIDES.get(loc_name, default)
 
     def _region_table(self, region_name):
-        rows = [loc for loc in location_tables[region_name]
-                if self._region_of(loc.name, region_name) == region_name]
-        for table_name, table in location_tables.items():
-            if table_name == region_name:
-                continue
-            rows.extend(loc for loc in table
-                        if self._region_of(loc.name, None) == region_name)
-        return rows
+        # One pass over every table, bucketed by the region each row is
+        # created in, instead of one pass per region. Each region lists its
+        # own table's rows first, then rows moved in from other tables, both
+        # in table order.
+        buckets = getattr(self, "_region_buckets", None)
+        if buckets is None:
+            own = {name: [] for name in location_tables}
+            moved = {name: [] for name in location_tables}
+            for table_name, table in location_tables.items():
+                for loc in table:
+                    if self._region_of(loc.name, table_name) == table_name:
+                        own[table_name].append(loc)
+                    target = self._region_of(loc.name, None)
+                    if target is not None and target != table_name and target in moved:
+                        moved[target].append(loc)
+            buckets = self._region_buckets = (own, moved)
+        own, moved = buckets
+        return own[region_name] + moved[region_name]
 
     def create_regions(self):
         regions: Dict[str, Region] = {}
