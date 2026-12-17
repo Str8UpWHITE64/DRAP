@@ -67,7 +67,7 @@ local function player_cond()
 end
 
 local function sp_status(cond)
-    return tonumber(Shared.safe(function() return cond:call("get_SpControlStatus") end))
+    return PlayerReady.special_status(cond)
 end
 
 local function unsteady_type(cond)

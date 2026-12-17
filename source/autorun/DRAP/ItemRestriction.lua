@@ -423,6 +423,26 @@ local function remove_from_slot(inv, slot, index, item_no)
     return false
 end
 
+local riding_logged = nil
+
+--- True while Frank is riding (a vehicle, the skateboard, the shopping cart),
+--- when nothing may be taken out of his hands. Logged once per held item.
+local function riding_hold(item_no)
+    local PR = package.loaded["DRAP/PlayerReady"]
+    local ok, why = false, nil
+    if PR and PR.riding_reason then ok, why = pcall(PR.riding_reason) end
+    if not (ok and why) then
+        riding_logged = nil
+        return false
+    end
+    if riding_logged ~= item_no then
+        riding_logged = item_no
+        M.log(string.format("item %d is not received but Frank is riding (%s) -- taken back once he is off",
+            item_no, why))
+    end
+    return true
+end
+
 --- @param verbose boolean|nil report every slot and why it was left alone
 local function sweep_inventory(verbose)
     if not M.enabled then return 0 end
@@ -463,6 +483,9 @@ local function sweep_inventory(verbose)
                             .. "off (drap_restrict_removal(true) to try it)",
                             item_no))
                     end
+                elseif riding_hold(item_no) then
+                    -- Taking an item out of his hands while he rides it
+                    -- breaks his model; it is taken back once he is off.
                 elseif remove_from_slot(inv, slot, i, item_no) then
                     removed = removed + 1
                     sweep_removed = sweep_removed + 1

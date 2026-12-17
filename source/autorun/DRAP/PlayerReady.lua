@@ -145,6 +145,30 @@ local function in_vehicle()
     return v ~= nil and v ~= 0
 end
 
+--- Frank's special-control status (SpControlStatusType): 0 on foot and free,
+--- anything else is carrying, grappling, riding the skateboard or the
+--- shopping cart, the gas, and so on. nil when it cannot be read. Takes the
+--- player condition when the caller already has it.
+function M.special_status(cond)
+    if not cond then
+        local pm = sdk.get_managed_singleton(PM_TYPE)
+        cond = pm and Shared.safe(function() return pm:call("get_CurrentPlayerCondition") end)
+    end
+    if not cond then return nil end
+    return tonumber(Shared.safe(function() return cond:call("get_SpControlStatus") end))
+end
+
+--- Why Frank is riding something, or nil when he is not: a vehicle (car,
+--- motorcycle, bicycle), or a special control such as the skateboard and the
+--- shopping cart, which are held items and never set the vehicle type.
+--- Anything that takes or breaks his held items waits for this to be nil.
+function M.riding_reason(cond)
+    if in_vehicle() then return "in a vehicle" end
+    local sp = M.special_status(cond)
+    if sp and sp ~= 0 then return "special control status " .. tostring(sp) end
+    return nil
+end
+
 local function has_player()
     local pm = sdk.get_managed_singleton(PM_TYPE)
     return pm ~= nil and Shared.safe(function() return pm:call("get_CurrentPlayer") end) ~= nil

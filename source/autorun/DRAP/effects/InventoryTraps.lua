@@ -34,6 +34,7 @@
 local Shared = require("DRAP/Shared")
 local ItemEffects = require("DRAP/ItemEffects")
 local TrapBank = require("DRAP/TrapBank")
+local PlayerReady = require("DRAP/PlayerReady")
 
 local M = Shared.create_module("InventoryTraps")
 
@@ -125,9 +126,12 @@ end
 -- A Butterfingers that went off while the player was aiming a throw was
 -- reported to crash the game. Butterfingers and the break trap wait for
 -- Frank's hands to be free instead: the trap stays banked, and a run already
--- going pauses between items.
+-- going pauses between items. The same wait covers riding the skateboard, the
+-- shopping cart or a vehicle.
 --
 -- Signals, read straight off the player (each seen to rise in game):
+--   riding  a vehicle, or a special control (the skateboard, the shopping
+--           cart, a carry): nothing is taken from his hands under him
 --   hold    motion state tag HOLD: the aim stance with a held item
 --   focus   PlayerActionOrderer.FocusHold: the aim button's own flag
 --   throw   Equipment.IsCurrentLockAttackR1Type, raised by
@@ -152,7 +156,14 @@ end
 --- Why Frank's hands are busy, or nil when they are free.
 local function hands_busy_reason()
     local cond = player_condition()
-    if not cond then return nil end
+    if not cond then return "player not readable" end
+
+    -- Riding. The skateboard and the shopping cart are held items ridden
+    -- through a special control, and a vehicle is ridden from the seat: taking
+    -- or breaking what he holds under him leaves his model broken or crashes
+    -- the game. The wait ends when he gets off.
+    local riding = PlayerReady.riding_reason(cond)
+    if riding then return "riding: " .. riding end
 
     local handle = Shared.safe(function() return cond:call("get_StateTagHandle") end)
     if handle and has_state_tag(handle, cond, "StateTagBitHold") then
