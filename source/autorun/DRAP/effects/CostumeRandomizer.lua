@@ -297,6 +297,9 @@ end
 --     crosshair draws, as left/up degrees. Read off a near target this is the
 --     one to trust.
 -- first is the reading 0.5 s into the raise, best the smallest over the raise.
+-- A raise is OFF when the median crosshair-ray offset over the raise is above
+-- AIM_OFF_DEG (to target only when there is no camera reading): to target
+-- reads large on any near target, so it called normal close aims off.
 -- Read only: a few getters per sample, nothing while the gun is down.
 local AIM_OFF_DEG = 10
 local aim = { up = false, frame = 0 }
@@ -348,15 +351,107 @@ local function aim_sample(go)
     if not to_t then return nil end
     local s = { deg = deg_between(z, to_t), item = eq:call("get_CurrentEquipedItemNo") }
     local cp = camera_pos()
+    local ctx = { gun = gun, cp = cp }
     if cp then
         local ray, dist = unit({ x = tgt.x - cp.x, y = tgt.y - cp.y, z = tgt.z - cp.z })
         if ray then
             s.dist = dist
             s.ray_deg = deg_between(z, ray)
             s.left, s.up = left_up(z, ray)
+            ctx.ray = ray
         end
     end
-    return s
+    return s, ctx
+end
+
+-- What drives the aim, read once per raise while the gun is still up (the aim
+-- state line below is written after it comes down): in an off raise once two
+-- readings in a row are off, in a clean one at the first on-target reading from
+-- 1 s, so the log has a clean baseline beside a break. All angles are degrees
+-- with the same signs as the gun-raise line: left (+) and up (+) against the
+-- crosshair ray (target - camera).
+--   tt: the gun's target-based fire point (getFireTargetPositionTarget), as
+--     bearing from the camera and distance.
+--   la: the aim look-at (PlayerLookAt Main): active, blend, and the point it is
+--     turning the spine toward, as bearing and distance.
+--   spine yaw: each of C_Spine_00/01/02 turned against its parent (its local
+--     rotation's twist about the joint axis that points up the spine), and the
+--     sum. Left (+) as above. The aim look-at lets them turn 8, 10 and 12
+--     degrees each side (30 together). The aim stance itself reads about -12
+--     summed when clean, so read a break against the clean "aim state" line, not 0.
+--   body yaw: Frank's root facing against the crosshair ray, on the floor plane.
+-- Every read is guarded on its own; a failed one leaves its field out.
+local function flat(v)
+    return v and unit({ x = v.x, y = 0, z = v.z })
+end
+
+local function bearing_txt(cp, ray, p)
+    local d = { x = p.x - cp.x, y = p.y - cp.y, z = p.z - cp.z }
+    local u, l = unit(d)
+    if not u then return nil end
+    local lf, up = left_up(u, ray)
+    return string.format("%.1f left %.1f up %.1f m", lf, up, l)
+end
+
+local function aim_diag(go, ctx)
+    local cp, ray, gun = ctx.cp, ctx.ray, ctx.gun
+    if not (cp and ray) then return nil end
+    local parts = {}
+    local ok, tt = pcall(function() return v3(gun:call("getFireTargetPositionTarget")) end)
+    local txt = ok and tt and bearing_txt(cp, ray, tt)
+    if txt then parts[#parts + 1] = "tt " .. txt end
+    pcall(function()
+        local la = go:call("getComponent(System.Type)", sdk.typeof("app.solid.PlayerLookAt"))
+        local w = la and la:get_field("Main")
+        if not w then return end
+        local ok_on, on = pcall(function() return w:call("get_IsActiveLookAt") end)
+        local _, blend = pcall(function() return w:call("get_WorkBlendRate") end)
+        local t = "la " .. ((ok_on and type(on) == "boolean") and (on and "on" or "off") or "?")
+        if tonumber(blend) then t = t .. string.format(", blend %.2f", tonumber(blend)) end
+        local ok2, cur = pcall(function()
+            return v3(w:get_field("LookAtPosition"):get_field("PositionDamping"):call("get_Current"))
+        end)
+        local b = ok2 and cur and bearing_txt(cp, ray, cur)
+        if b then t = t .. ", " .. b end
+        parts[#parts + 1] = t
+    end)
+    -- a failed transform read drops only the spine and body fields
+    local ok_tr, tr = pcall(function() return go:call("get_Transform") end)
+    if not ok_tr then tr = nil end
+    pcall(function()
+        local yaws = {}
+        local arr = tr:call("get_Joints")
+        local n = arr and arr:get_size() or 0
+        for i = 0, n - 1 do
+            local j = arr:get_element(i)
+            local nm = j and tostring(j:call("get_Name"))
+            local k = nm and nm:match("^C_Spine_0([012])$")
+            if k then
+                -- the joint axis nearest world up is the spine's own axis
+                local best, bi, sign = 0, nil, 1
+                for ai, ax in ipairs({ "get_AxisX", "get_AxisY", "get_AxisZ" }) do
+                    local a = v3(j:call(ax))
+                    if a and math.abs(a.y) > best then best, bi, sign = math.abs(a.y), ai, a.y < 0 and -1 or 1 end
+                end
+                local q = j:call("get_LocalRotation")
+                if bi and q then
+                    local c = ({ q.x, q.y, q.z })[bi] * sign
+                    local y = math.deg(2 * math.atan(c, q.w))
+                    if y > 180 then y = y - 360 elseif y < -180 then y = y + 360 end
+                    yaws[tonumber(k) + 1] = y
+                end
+            end
+        end
+        if yaws[1] and yaws[2] and yaws[3] then
+            parts[#parts + 1] = string.format("spine yaw %.1f/%.1f/%.1f (local 00/01/02), sum %.1f",
+                yaws[1], yaws[2], yaws[3], yaws[1] + yaws[2] + yaws[3])
+        end
+    end)
+    local ok3, rf = pcall(function() return flat(v3(tr:call("get_WorldMatrix")[2])) end)
+    local rayf = flat(ray)
+    if ok3 and rf and rayf then parts[#parts + 1] = string.format("body yaw %.1f", (left_up(rf, rayf))) end
+    if #parts == 0 then return nil end
+    return table.concat(parts, "; ")
 end
 
 local function aim_line()
@@ -372,7 +467,15 @@ local function aim_line()
             "; vs crosshair ray %.1f deg (%.1f left, %.1f up), target %.1f m",
             f.ray_deg, f.left, f.up, f.dist)
     end
-    return line, b.deg
+    return line
+end
+
+local function median(t)
+    if #t == 0 then return nil end
+    local c = {}
+    for i, v in ipairs(t) do c[i] = v end
+    table.sort(c)
+    return c[math.floor((#c + 1) / 2)]
 end
 
 -- What the aim looks like from the inside, for the next time it goes wrong: the special-control status and unsteady
@@ -381,6 +484,7 @@ end
 -- it changed since the last one or the raise was off with a weapon in hand, so a normal session adds a few lines.
 local aim_state_sig = nil
 local aim_bad_logged = false
+local aim_clean_at = nil
 
 local function aim_state_text()
     local pm = sdk.get_managed_singleton(PM_TYPE)
@@ -423,18 +527,28 @@ local function aim_state_text()
     return table.concat(parts, ", ")
 end
 
-local function log_aim_state(armed_bad)
+local function log_aim_state(armed_bad, diag)
     local ok, text = pcall(aim_state_text)
-    if not ok or not text then return end
+    if not ok or not text then
+        -- the reading taken while aiming still goes in when the state after it can't be read
+        if not diag then return end
+        text = "state after the raise not readable"
+    end
     local sig = text:gsub("%.%d", "")      -- whole degrees only decide a change
     if armed_bad then
-        if aim_bad_logged and sig == aim_state_sig then return end
+        -- a reading from inside the raise is logged with every off raise
+        if aim_bad_logged and sig == aim_state_sig and not diag then return end
         aim_bad_logged = true
-        log.warn("aim state (off with a weapon): " .. text)
+        aim_clean_at = nil
+        log.warn("aim state (off with a weapon): " .. text .. (diag and ("; during raise: " .. diag) or ""))
     else
         aim_bad_logged = false
-        if sig == aim_state_sig then return end
-        log.info("aim state: " .. text)
+        -- with a reading from inside the raise: also after an off raise and every 30 s, as a clean baseline
+        local due = sig ~= aim_state_sig
+            or (diag and (aim_clean_at == nil or os.clock() - aim_clean_at > 30))
+        if not due then return end
+        if diag then aim_clean_at = os.clock() end
+        log.info("aim state: " .. text .. (diag and ("; during raise: " .. diag) or ""))
     end
     aim_state_sig = sig
 end
@@ -451,23 +565,49 @@ local function watch_aim()
     local up = ord and ord:call("get_FocusHold") == true
     if not up then
         if aim.up and aim.first then
-            local line, best = aim_line()
-            if best > AIM_OFF_DEG then log.warn(line .. " -- OFF") else log.info(line) end
-            log_aim_state(best > AIM_OFF_DEG and tostring(aim.first.item) ~= "0")
+            local line = aim_line()
+            local med = median(aim.rays or {})
+            local off
+            if med then off = med > AIM_OFF_DEG else off = aim.best.deg > AIM_OFF_DEG end
+            if off then
+                if med then line = line .. string.format("; crosshair ray median %.1f deg over %d readings", med, #aim.rays) end
+                log.warn(line .. " -- OFF")
+            else
+                log.info(line)
+            end
+            local armed_off = off and tostring(aim.first.item) ~= "0"
+            log_aim_state(armed_off, (armed_off and (aim.diag or aim.diag1) or (not off and aim.clean_diag)) or nil)
         end
         aim.up = false
         return
     end
     if not aim.up then
         aim.up, aim.since, aim.first, aim.best, aim.last = true, os.clock(), nil, nil, nil
+        aim.rays, aim.off_run, aim.diag, aim.diag1, aim.clean_diag = {}, 0, nil, nil, nil
     end
     -- let the raise motion finish before the first reading
     if os.clock() - aim.since < 0.5 then return end
-    local s = aim_sample(go)
+    local s, ctx = aim_sample(go)
     if not s then return end
     aim.first = aim.first or s
     if not aim.best or s.deg < aim.best.deg then aim.best = s end
     aim.last = s
+    if s.ray_deg then aim.rays[#aim.rays + 1] = s.ray_deg end
+    -- the inside reading: from two readings in a row off the crosshair, else from the first off one (an off raise
+    -- can be off by median without two misses in a row)
+    if (s.ray_deg or s.deg) > AIM_OFF_DEG then aim.off_run = aim.off_run + 1 else aim.off_run = 0 end
+    -- a reading that fails stays nil, so the next qualifying sample tries again
+    local function reading()
+        local ok, d = pcall(aim_diag, go, ctx)
+        return ok and d and string.format("at %.1f s, ", os.clock() - aim.since) .. d or nil
+    end
+    if aim.off_run >= 1 and aim.diag1 == nil then
+        aim.diag1 = reading()
+    elseif aim.off_run >= 2 and aim.diag == nil then
+        aim.diag = reading()
+    elseif aim.off_run == 0 and aim.clean_diag == nil and os.clock() - aim.since >= 1.0 then
+        aim.clean_diag = reading()
+    end
 end
 
 -- Per-frame waiter that drives starting-costume application once the player
