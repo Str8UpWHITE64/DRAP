@@ -682,9 +682,10 @@ function M.setup(opts)
         tostring(config.starting_costume),
         tostring(config.dlc_enabled)))
 
-    if config.chaos_mode then
-        install_chaos_hook()
-    end
+    -- The load hook also reads the body Frank arrives in, which the DLC swap
+    -- of the Bald Trap needs even with Chaos off. A pick it makes is still
+    -- gated on chaos_mode.
+    install_chaos_hook()
 
     if config.starting_costume and not state.starting_done then
         state.starting_pending = true
