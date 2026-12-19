@@ -62,6 +62,8 @@ local carry = 0                 -- fractional HP owed
 local drained_for_link = 0      -- HP drained toward the next DamageLink block
 local last_why = nil
 local grace_until = 0       -- os.clock() before which the drain holds off
+local next_status = 0       -- os.clock() of the next status line
+local STATUS_EVERY_S = 60
 
 ------------------------------------------------------------
 -- World access. One table so the unit test can replace it.
@@ -137,6 +139,20 @@ function world.on_scene()
     return PlayerReady.ready(0) or PlayerReady.blocked_by() == "in a vehicle"
 end
 
+--- "area=... day=... time=... flow=... hp=cur/max" from the STATE snapshot,
+--- or nil. Only called once a minute while the drain is on.
+function world.where()
+    local GL = package.loaded["DRAP/GameLog"]
+    if not (GL and GL.state_text) then return nil end
+    local ok, text = pcall(GL.state_text)
+    if not ok or type(text) ~= "string" then return nil end
+    -- Up to HP, which is what the status line is for. The fields after it
+    -- (level and the rest) come and go, so never end on one of them.
+    return text:match("^STATE (.-hp=%-?%d+/%-?%d+)") or text:match("^STATE (.*)$")
+end
+
+function world.prologue_over() return Shared.past_prologue() end
+
 --- Apply n HP of Infinity damage. Returns true if the call went through.
 function world.hurt(n)
     local pm = sdk.get_managed_singleton(PM_T)
@@ -192,6 +208,19 @@ local function note(why)
         last_why = why
         M.log("drain " .. (why and ("paused: " .. why) or "running"))
     end
+end
+
+--- One line a minute while the drain is on, so a report shows where Frank
+--- was, what he had and why the drain was or was not running.
+local function status(why)
+    local ok, line = pcall(function()
+        return string.format("status: %s | %s | prologue over=%s | %s | carry=%.1f HP, %d/%d toward the next DamageLink block",
+            why and ("paused: " .. why) or "running",
+            tostring(world.where() or "area unknown"),
+            tostring(world.prologue_over()), M.is_enabled() and (forced and "debug override" or "slot option") or "off",
+            carry, drained_for_link, BAR_HP)
+    end)
+    M.log(ok and line or ("status unreadable: " .. tostring(line)))
 end
 
 local function hp_per_second()
@@ -260,6 +289,10 @@ function M.on_frame()
     local why = blocked(dt, clock)
     last_clock = clock
     note(why)
+    if now >= next_status then
+        next_status = now + STATUS_EVERY_S
+        status(why)
+    end
 
     if why then
         was_live = false
@@ -281,6 +314,7 @@ function M._reset()
     last_sample, last_clock, was_live = nil, nil, false
     carry, drained_for_link, last_why = 0, 0, nil
     grace_until = 0
+    next_status = 0
 end
 
 local function status_line()
