@@ -1971,12 +1971,24 @@ def set_rules(world) -> None:
     # slot nobody can identify (#14).
     # Glitched: the opening sequence has a drop high enough.
     world.set_rule(world.multiworld.get_location("Freefall - Drop from 16 feet", world.player), or_glitched(CanReachRegion("Warehouse"), True_()))
-    # Bare-hand kills need only zombies, so any part of the mall with them
-    # will do: with Door Randomizer on, Paradise Plaza can come late.
-    for _hand in ("Karate Pro - Kill 50 zombies by hand", "Karate Champ - Kill 100 zombies by hand"):
-        if _hand not in _dropped:
-            world.set_rule(world.multiworld.get_location(_hand, world.player),
-                           Or(*[CanReachRegion(r) for r in ZOMBIE_KILL_TIERS]))
+    # Bare-hand kills want the mall open and Jessie met, not a hundred
+    # punches in the Warehouse. Any mall area with zombies counts: with Door
+    # Randomizer on, Paradise Plaza can come late. 100 also wants a quick-kill
+    # move or the levels for a stronger punch. With skills off the pool the
+    # moves come from levels, so Level 20 is the only route.
+    # Glitched: the Warehouse has zombies enough with nothing.
+    _mall_zombies = Or(*[CanReachRegion(r) for r in ZOMBIE_KILL_TIERS if r != "Warehouse"])
+    _hand_open = And(_mall_zombies, CanReachLocation("Meet Jessie in the Warehouse"))
+    _hand_any = Or(*[CanReachRegion(r) for r in ZOMBIE_KILL_TIERS])
+    _quick_kill = CanReachLocation("Reach Level 20")
+    if bool(world.options.enable_skill_items) and world.options.vanilla_progression.value == 1:
+        _quick_kill = Or(Has("Disembowel"), Has("Jump Kick"), Has("Roundhouse Kick"), _quick_kill)
+    if "Karate Pro - Kill 50 zombies by hand" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Karate Pro - Kill 50 zombies by hand", world.player),
+                       or_glitched(_hand_open, _hand_any))
+    if "Karate Champ - Kill 100 zombies by hand" not in _dropped:
+        world.set_rule(world.multiworld.get_location("Karate Champ - Kill 100 zombies by hand", world.player),
+                       or_glitched(And(_hand_open, _quick_kill), _hand_any))
     # Ten zombies in novelty masks. The Ghoul mask is stocked in Entrance
     # Plaza, the other three in Paradise Plaza; either plaza has the zombies.
     if "Costume Party - Put novelty masks on 10 zombies" not in _dropped:

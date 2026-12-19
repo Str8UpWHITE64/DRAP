@@ -779,8 +779,13 @@ overpowered_items = {
 # AP only considers progression items when checking accessibility.
 #
 # Zombie Ride: gates "Zombie Road - Ride zombies for 33 feet" challenge.
+# Disembowel, Jump Kick, Roundhouse Kick: any one opens Karate Champ (100
+# zombies by hand) before Level 20.
 progression_skills = {
     "Zombie Ride",
+    "Disembowel",
+    "Jump Kick",
+    "Roundhouse Kick",
 }
 
 
