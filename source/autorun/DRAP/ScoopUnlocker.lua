@@ -1309,7 +1309,9 @@ local function build_reconciler_ctx()
         world_stable = M.is_world_stable and M.is_world_stable() or false,
         check_flag = raw_check_flag,
         never_off = ScoopFinish.never_off,
-        in_grace = is_in_completion_grace,
+        in_grace = function(name)
+            return is_in_completion_grace(name) or State.progress_hold(name)
+        end,
         completed_this_session = completed_this_session,
         is_active = State.is_active,
         is_completed = State.is_completed,
@@ -2050,6 +2052,130 @@ local function by_receipt(a, b)
     return a < b
 end
 
+-- Progress flags of a running scoop. (A field of M, not a local: the main
+-- chunk is at Lua's 200-local limit.) A crash can leave a save taken part way
+-- through a scoop with some of the flags the game had raised for it missing
+-- (Medicine Run: Steven beaten, kit taken, but the case's own flags gone). We
+-- remember each byproduct flag (CASCADE_FLAGS) seen on while its scoop ran,
+-- and when a save loads we put back the ones it lacks. Every flag put back is
+-- logged, so a damaged save still shows in the log.
+--
+-- Left alone on purpose: completion flags (setting one would finish the
+-- scoop), SCQ FINISH/SUCCESS flags (ScoopFinish), blacklisted flags, Kent's
+-- chain-managed days and Psychopath scoops (KentChain owns those), and
+-- anything while the world is unstable.
+M.Progress = {
+    categories = { Main = true, Survivor = true },
+    off_seconds = 20,       -- off this long in play = the game cleared it
+    scan_seconds = 1.0,
+    by_scoop = nil,
+    off_since = {},         -- "scoop:flag" -> os.clock()
+    last_scan = 0,
+    waiting_since = nil,
+    wait_seconds = 30,
+    done = {},
+}
+
+function M.Progress.flags_by_scoop()
+    if M.Progress.by_scoop then return M.Progress.by_scoop end
+    M.Progress.by_scoop = {}
+    for flag, owner in pairs(CASCADE_FLAGS) do
+        local data = SCOOP_DATA[owner]
+        if data and M.Progress.categories[data.category] and not data.chain_managed
+            and not COMPLETION_FLAGS[flag] and not FLAG_BLACKLIST[flag]
+            and not ScoopFinish.never_off(flag) then
+            local list = M.Progress.by_scoop[owner]
+            if not list then list = {}; M.Progress.by_scoop[owner] = list end
+            list[#list + 1] = flag
+        end
+    end
+    for _, list in pairs(M.Progress.by_scoop) do table.sort(list) end
+    return M.Progress.by_scoop
+end
+
+function M.Progress.ready()
+    return scoop_sanity_enabled and State.is_activated()
+        and not State.is_endgame_reached()
+        and is_player_session() and world_stable()
+end
+
+function M.Progress.observe()
+    if State.progress_pending or not M.Progress.ready() then return end
+    local now = os.clock()
+    if now - M.Progress.last_scan < M.Progress.scan_seconds then return end
+    M.Progress.last_scan = now
+
+    local dirty = false
+    for scoop, flags in pairs(M.Progress.flags_by_scoop()) do
+        if State.is_active(scoop) then
+            for _, flag in ipairs(flags) do
+                local v = raw_check_flag(flag)
+                local key = scoop .. ":" .. flag
+                if v == true then
+                    M.Progress.off_since[key] = nil
+                    if State.progress_note(scoop, flag) then dirty = true end
+                elseif v == false and State.progress[scoop] and State.progress[scoop][flag] then
+                    M.Progress.off_since[key] = M.Progress.off_since[key] or now
+                    if now - M.Progress.off_since[key] >= M.Progress.off_seconds then
+                        M.Progress.off_since[key] = nil
+                        State.progress_forget(scoop, flag)
+                        dirty = true
+                    end
+                end
+            end
+        elseif State.progress_drop(scoop) then
+            dirty = true
+        end
+    end
+    if dirty then save_state() end
+end
+
+function M.Progress.restore()
+    if not M.Progress.ready() then return false end
+    local now = os.clock()
+    M.Progress.waiting_since = M.Progress.waiting_since or now
+    M.Progress.off_since = {}
+    local names = State.progress_watch()
+    local waiting, parked = false, false
+    for _, scoop in ipairs(names) do
+        if M.Progress.done[scoop] then
+            -- already put right on this load
+        elseif not State.is_active(scoop) then
+            waiting = true
+            -- Parked for its own reason (The Last Resort while the player is in
+            -- the tunnel): it starts when that clears, however long that is.
+            if M.is_unlock_parked(scoop) then parked = true end
+        else
+            local allowed = {}
+            for _, f in ipairs(M.Progress.flags_by_scoop()[scoop] or {}) do allowed[f] = true end
+            local plan = State.progress_plan(scoop, function(f)
+                if not allowed[f] then return nil end
+                return raw_check_flag(f)
+            end)
+            for _, flag in ipairs(plan) do
+                currently_unlocking = true
+                local ok = raw_set_flag_on(flag)
+                currently_unlocking = false
+                M.log(string.format(
+                    "Progress flag %d of '%s' was on before this save loaded and is off in it -- %s",
+                    flag, scoop, ok and "put back" or "could not be put back"))
+            end
+            -- Done with this scoop for this load; its memory stays for the next.
+            M.Progress.done[scoop] = true
+        end
+    end
+    -- A scoop that is not active yet keeps the hold (and the scan stays off, so
+    -- nothing is forgotten) while its unlock is parked, and otherwise for
+    -- M.Progress.wait_seconds from the first try.
+    if waiting and (parked or now - M.Progress.waiting_since < M.Progress.wait_seconds) then
+        return false
+    end
+    State.progress_pending = false
+    M.Progress.waiting_since = nil
+    M.Progress.done = {}
+    return true
+end
+
 -- Drains go back through unlock_scoop so a parked unlock still meets the
 -- holds it skipped while parked, and re-parks if one still applies.
 local function update_world_stability()
@@ -2057,6 +2183,14 @@ local function update_world_stability()
         world_stable_since = world_stable_since or os.clock()
     else
         world_stable_since = nil
+        -- Out of the game (a load, the title): whatever loads next may need its
+        -- progress flags put back, and the reconciler must leave them alone
+        -- until that has run.
+        if not State.progress_pending then
+            State.progress_pending = true
+            M.Progress.waiting_since = nil
+            M.Progress.done = {}
+        end
         return
     end
     if not world_stable() then return end
@@ -2099,6 +2233,10 @@ local function update_world_stability()
             M.unlock_scoop(n)
         end
     end
+
+    -- Last, so the parked reapply and unlocks above have made the running
+    -- scoops active: a scoop that is not active yet has nothing to restore.
+    if State.progress_pending then M.Progress.restore() end
 end
 
 function M.complete_scoop(scoop_name)
@@ -2179,6 +2317,9 @@ function M.on_event_tracked(event_desc)
 end
 
 function M.reapply_unlocked_scoops()
+    State.progress_pending = true
+    M.Progress.waiting_since = nil
+    M.Progress.done = {}
     if not world_stable() then
         pending_world_reapply = true
         M.log("World not stable -- reapply parked until gameplay settles")
@@ -4087,6 +4228,7 @@ function M.on_frame()
     if is_player_session() then
         enforce_flags()
     end
+    M.Progress.observe()
 end
 
 re.on_frame(function()

@@ -35,6 +35,7 @@ M.received = {}          -- name -> true  (unlocked in-game)
 M.completed = {}         -- name -> true
 M.completion_times = {}  -- name -> cfg.now() timestamp
 M.scoop_order = {}       -- array of main-scoop names (ScoopSanity chain)
+M.progress = {}          -- scoop -> { [flag] = true }: byproduct flags seen on while it ran
 
 local scoop_order_set = false
 local ap_activated = false
@@ -930,6 +931,84 @@ function M.reapply()
 end
 
 ------------------------------------------------------------
+-- Progress flags (a running scoop's byproduct flags, remembered so a save
+-- that lost some of them can be put right on load)
+------------------------------------------------------------
+
+--- True while a load's progress restore is still to run and the reconciler
+--- must leave `scoop`'s flags alone: the scoop has remembered progress, or it
+--- is the received current chain scoop (which the parked reapply only makes
+--- active a moment after the load, whether or not anything was stored). Without
+--- this the reconciler clears the flags of a scoop that is not active yet, and
+--- a chain run loses what the save held.
+M.progress_pending = false
+function M.progress_hold(scoop)
+    if M.progress_pending ~= true or M.completed[scoop] then return false end
+    if M.progress[scoop] ~= nil then return true end
+    -- Ordered mode only: in Any Order the first unfinished scoop is not
+    -- "current"; the player picks, and a running one is already active.
+    if cfg.any_order then return false end
+    return M.ap_received[scoop] == true and M.get_current_chain_scoop() == scoop
+end
+
+--- The scoops a load's restore has to wait for: those with remembered
+--- progress, plus the received current chain scoop. Sorted.
+function M.progress_watch()
+    local seen, out = {}, {}
+    for name in pairs(M.progress) do
+        if not M.completed[name] then seen[name] = true end
+    end
+    local cur = (not cfg.any_order) and M.get_current_chain_scoop() or nil
+    if cur and M.ap_received[cur] and not M.completed[cur] then seen[cur] = true end
+    for name in pairs(seen) do out[#out + 1] = name end
+    table.sort(out)
+    return out
+end
+
+--- Remember that `flag` was on while `scoop` ran. True when that is new.
+function M.progress_note(scoop, flag)
+    local t = M.progress[scoop]
+    if not t then t = {}; M.progress[scoop] = t end
+    if t[flag] then return false end
+    t[flag] = true
+    return true
+end
+
+--- Forget one flag. True when it was remembered.
+function M.progress_forget(scoop, flag)
+    local t = M.progress[scoop]
+    if not t or not t[flag] then return false end
+    t[flag] = nil
+    if next(t) == nil then M.progress[scoop] = nil end
+    return true
+end
+
+--- Forget a scoop's flags once it is no longer running. True when any went.
+function M.progress_drop(scoop)
+    if M.progress[scoop] == nil then return false end
+    M.progress[scoop] = nil
+    return true
+end
+
+--- Flags to put back for a running scoop, sorted. `is_on(flag)` reads the
+--- loaded game: true / false / nil (unreadable). Nothing comes back unless
+--- the save already holds at least one remembered flag of the scoop, which is
+--- what marks it as a save taken during this scoop and not an earlier one.
+function M.progress_plan(scoop, is_on)
+    local t = M.progress[scoop]
+    if not t or not is_active(scoop) then return {} end
+    local missing, held = {}, 0
+    for flag in pairs(t) do
+        local v = is_on(flag)
+        if v == true then held = held + 1
+        elseif v == false then missing[#missing + 1] = flag end
+    end
+    if held == 0 then return {} end
+    table.sort(missing)
+    return missing
+end
+
+------------------------------------------------------------
 -- Resets
 ------------------------------------------------------------
 
@@ -941,6 +1020,7 @@ function M.reset_all()
     clear_table(M.completed)
     clear_table(M.completion_times)
     clear_table(M.scoop_order)
+    clear_table(M.progress)
     clear_table(poll_deferred)
     scoop_order_set = false
     ap_activated = false
@@ -953,6 +1033,7 @@ end
 -- New game: side-scoop progress resets, main completions persist.
 function M.reset_for_new_game()
     cfg.log("NEW GAME detected -- resetting side scoop progress")
+    clear_table(M.progress)
 
     local side_reset, main_preserved = 0, 0
     for name in pairs(M.completed) do
@@ -1073,8 +1154,17 @@ function M.serialize()
         table.sort(running_list)
     end
 
+    local progress_out = {}
+    for name, flags in pairs(M.progress) do
+        local list = {}
+        for flag in pairs(flags) do list[#list + 1] = flag end
+        table.sort(list)
+        if #list > 0 then progress_out[name] = list end
+    end
+
     return {
         version = 2,
+        progress = progress_out,
         ap_activated = ap_activated,
         time_frozen = time_frozen,
         endgame_reached = endgame_reached,
@@ -1137,6 +1227,15 @@ function M.restore(data)
             end
         end
     end
+
+    if type(data.progress) == "table" then
+        for name, list in pairs(data.progress) do
+            if type(list) == "table" and not M.completed[name] then
+                for _, flag in ipairs(list) do M.progress_note(name, flag) end
+            end
+        end
+    end
+    M.progress_pending = true
 
     return true
 end
