@@ -454,6 +454,7 @@ local function run_slot_connect(slot_data)
             { "AchievementTracker", AP.AchievementTracker.reset_world },
             { "EventTracker", function() AP.EventTracker.reset_sent("slot change") end },
             { "OvertimeItemGate", AP.effects.OvertimeItemGate.reset_world },
+            { "CostumeRandomizer", function() if AP.effects.CostumeRandomizer then AP.effects.CostumeRandomizer.reset_world() end end },
             -- The last slot's ScoopSanity freeze; the new slot's restore
             -- turns it back on if it plays ScoopSanity too.
             { "TimeGate", AP.TimeGate.disable },

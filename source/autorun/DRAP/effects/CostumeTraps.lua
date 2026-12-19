@@ -41,6 +41,8 @@ local BOXERS  = "Boxers Trap"
 local PART_BODY, PART_FOOT, PART_HAT = 0, 1, 2
 
 local BALD_HAT       = 0
+local DLC_BODY_LO    = 43
+local DEFAULT_BODY   = 0
 local BAREFOOT       = 0
 local HEART_BOXERS   = 35
 
@@ -55,6 +57,16 @@ local function notify(name, detail)
 end
 
 local function dress_bald()
+    -- A DLC body is a whole outfit with no separate hat, and a hat change on it
+    -- rebuilds Frank in the default parts while the game still reports the DLC
+    -- id. Put him in a normal body first, then take the hat off.
+    local body = CostumeRandomizer.body_id()
+    if body and body >= DLC_BODY_LO then
+        local to = CostumeRandomizer.last_normal_body() or DEFAULT_BODY
+        if not CostumeRandomizer.set_part(PART_BODY, to) then return false end
+        M.log(string.format("bald trap: body %d is a whole outfit, swapped to body %d (game now reports %s)",
+            body, to, tostring(CostumeRandomizer.body_id())))
+    end
     if not CostumeRandomizer.set_part(PART_HAT, BALD_HAT) then return false end
     M.log("bald trap applied")
     notify("Bald Trap", "Celeste Players understand your pain")

@@ -88,6 +88,9 @@ end
 local worn = {}
 -- When DRAP last changed a part, and how many changes so far this session.
 local dressed = { at = nil, n = 0 }
+-- The last body below the DLC range (0..42) Frank was seen in, whether DRAP put
+-- it on or a body read found it. nil until one is known.
+local last_normal_body = nil
 
 local function fire_change(part, id)
     local changer = get_changer()
@@ -97,6 +100,7 @@ local function fire_change(part, id)
     end)
     if ok then
         worn[part] = id; worn.naked = nil
+        if part == 0 and id < 43 then last_normal_body = id end
         -- a DLC body is a whole outfit: the other parts DRAP put on are gone
         if part == 0 and id >= 43 then worn[1], worn[2], worn[3] = nil, nil, nil end
         dressed.at, dressed.n = os.clock(), dressed.n + 1
@@ -123,6 +127,33 @@ function M.worn_text()
     if not next(worn) then return "vanilla" end
     local function p(i) return worn[i] ~= nil and tostring(worn[i]) or "-" end
     return string.format("body=%s foot=%s hat=%s glasses=%s", p(0), p(1), p(2), p(3))
+end
+
+-- The body id the game itself holds for Frank (0..62), or nil when it cannot be
+-- read. This is the truth to check before a hat or foot change: DRAP's own
+-- record only knows what DRAP put on, and a DLC outfit may have come from the
+-- wardrobe.
+function M.body_id()
+    local cm = sdk.get_managed_singleton("app.solid.CostumeManager")
+    if not cm then return worn[0] end
+    local ok, v = pcall(function() return cm:call("getCurrentCostume", FRANK_CHAR, 0) end)
+    v = ok and tonumber(tostring(v)) or nil
+    if v == nil then return worn[0] end
+    if v < 43 then last_normal_body = v end
+    -- the wardrobe may have changed the body since DRAP last did: keep the
+    -- record (and the gun-raise log) on what Frank actually wears. Not just
+    -- after DRAP's own change, which the game reports a moment late.
+    if worn[0] ~= nil and worn[0] ~= v
+       and (dressed.at == nil or os.clock() - dressed.at > 2) then
+        worn[0] = v
+        if v >= 43 then worn[1], worn[2], worn[3] = nil, nil, nil end
+    end
+    return v
+end
+
+-- The last non-DLC body Frank was known to wear, or nil.
+function M.last_normal_body()
+    return last_normal_body
 end
 
 -- True when Frank exists and can be dressed. Traps use this to decline and be
@@ -193,6 +224,9 @@ local function install_chaos_hook()
             -- the trap costume IS this load's costume change, so a random
             -- pick would immediately undo it.
             last_load_at = os.clock()
+            -- note the body Frank arrives in, so a later swap off a DLC outfit
+            -- has a normal body to go back to
+            pcall(M.body_id)
             if pending_trap and pending_trap.defer_one then
                 -- Queued mid-transition: let this load finish untouched and
                 -- dress him on the next one.
@@ -626,6 +660,16 @@ re.on_frame(function()
     cycle_step()
     pcall(watch_aim)
 end)
+
+-- Another slot is another Frank: forget what DRAP put on, the last normal
+-- body seen, any trap still waiting for an area load and a starting outfit
+-- not yet put on. A reconnect to the same slot keeps them.
+function M.reset_world()
+    worn = {}
+    last_normal_body = nil
+    pending_trap = nil
+    state.starting_pending = false
+end
 
 -- Configure from slot data. Called from AP_DRDR_main on slot-connect.
 function M.setup(opts)
