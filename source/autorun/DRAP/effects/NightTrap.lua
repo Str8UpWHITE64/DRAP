@@ -117,6 +117,7 @@ local function repair()
     if ZE and ZE.is_permanent_night_active and ZE.is_permanent_night_active() then return end
     local saved = stored_clock()
     if not saved or saved <= 0 then return end
+    pcall(function() time_gate().restamp_outside_survivors(saved) end)
     if write_clock(saved) then
         M.log(string.format("repaired a mid-trap save: clock 0 -> %d", saved))
     end

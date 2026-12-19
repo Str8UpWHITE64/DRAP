@@ -67,6 +67,8 @@ local NIGHT_CLOCK = 0
 -- make an opening cutscene fire a second time. One minute past clears all of
 -- them and is still well before the next event at 43h.
 local RUN_START_CLOCK = 3888000 + 1800
+-- The engine's own start; the clock is never below it outside the trap.
+local SURVIVAL_START_CLOCK = 3888000
 local night_clock_armed = false
 local night_clock_held = nil      -- the mClock we replaced, nil when not holding
 
@@ -145,12 +147,44 @@ local function enforce_trap_night(gm)
     if tonumber(gm.mClock) ~= NIGHT_CLOCK then gm.mClock = NIGHT_CLOCK end
 end
 
+--- Survivors left in another area are kept by NpcManager.NpcOutsideList. Once
+--- its countdown ends (mRno0 2), each entry stamps mClockOld with the clock and
+--- takes (mClock - mClockOld) / 12 off the survivor's vitality every frame. A
+--- stamp made while the trap holds the clock at midnight is 0, so handing the
+--- clock back reads as a day and a half alone and kills them. Move those
+--- stamps up to the restored clock. Real stamps are never below the engine's
+--- start (3888000), so they are left alone.
+--- @return number how many were moved
+local function restamp_outside_survivors(restore)
+    local mgr = sdk.get_managed_singleton("app.solid.gamemastering.NpcManager")
+    if not mgr then return 0 end
+    local list = Shared.safe(function() return mgr:get_field("NpcOutsideList") end)
+    if not list then return 0 end
+    local count = Shared.get_collection_count(list) or 0
+    local moved = 0
+    for i = 0, count - 1 do
+        local ctrl = Shared.get_collection_item(list, i)
+        if ctrl then
+            local old = tonumber(Shared.safe(function() return ctrl:get_field("mClockOld") end))
+            if old ~= nil and old < SURVIVAL_START_CLOCK then
+                local ok = pcall(function() ctrl:set_field("mClockOld", restore) end)
+                if ok then moved = moved + 1 end
+            end
+        end
+    end
+    if moved > 0 then
+        M.log(string.format("Night trap: moved the stamp of %d survivor(s) left in other areas to %d", moved, restore))
+    end
+    return moved
+end
+
 --- Give the clock back, never earlier than the run start. Safe to call when
 --- not holding.
 --- @return number|nil the clock written, nil if there was nothing to give back
 local function release_trap_night()
     if trap_held_clock == nil then return nil end
     local restore = math.max(trap_held_clock, RUN_START_CLOCK)
+    pcall(restamp_outside_survivors, restore)
     local add = trap_time_add
     trap_held_clock, trap_time_add = nil, nil
     local gm = gm_mgr:get()
@@ -445,6 +479,12 @@ function M.begin_trap_night()
 end
 
 --- Give the clock back. @return number|nil the clock restored
+--- For a repair that writes the clock back itself (a save taken mid-trap).
+--- @return number how many were moved
+function M.restamp_outside_survivors(restore)
+    return restamp_outside_survivors(math.max(restore, RUN_START_CLOCK))
+end
+
 function M.end_trap_night()
     return release_trap_night()
 end
