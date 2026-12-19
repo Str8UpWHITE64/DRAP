@@ -292,6 +292,28 @@ function M.deferred_item(scoop_name)
     return missing_item(scoop_name)
 end
 
+--- What a received scoop is held back for by its route, or nil: ("region",
+--- {codes}) for the areas it cannot reach yet, ("split_key", key) for the
+--- door key its escort route needs. Same rules as the unlock itself, so the
+--- answer clears as soon as the way opens, before the per-frame retry runs.
+function M.deferred_route(scoop_name)
+    local reason = poll_deferred[scoop_name]
+    if reason ~= "region" and reason ~= "split_key" then return nil end
+    if M.received[scoop_name] then return nil end
+    if reason == "region" then
+        local missing = {}
+        for _, code in ipairs(cfg.region_requirements[scoop_name] or {}) do
+            if not cfg.can_reach_area(code) then missing[#missing + 1] = code end
+        end
+        if #missing > 0 then return "region", missing end
+    else
+        for _, key in ipairs(cfg.split_key_doors[scoop_name] or {}) do
+            if not cfg.has_item(key) then return "split_key", key end
+        end
+    end
+    return nil
+end
+
 function M.get_poll_deferred()
     return poll_deferred
 end

@@ -2902,6 +2902,21 @@ local function current_scoop_blocker_text(name)
     return nil
 end
 
+-- The list's words for a scoop held back by its route: the areas it cannot
+-- reach yet, or the door key its escort walk needs.
+local function route_wait_text(kind, what)
+    if kind == "split_key" then return "waiting for " .. tostring(what) end
+    local names = {}
+    for _, code in ipairs(what or {}) do
+        local label = code
+        for _, area in ipairs(SharedData.areas()) do
+            if area.scene_code == code and area.name then label = area.name break end
+        end
+        names[#names + 1] = label
+    end
+    return "waiting for access to " .. table.concat(names, ", ")
+end
+
 function M.draw_tab_content(debug)
     if debug then
         local efm = efm_mgr:get()
@@ -3174,8 +3189,14 @@ function M.draw_tab_content(debug)
         -- Held for an item (the Camera, under Camera Item): listed as
         -- deferred like a scoop held by a running one, rather than missing.
         local waiting_item = s.ap_item_received and State.deferred_item(s.name) or nil
+        -- Held for the areas or door keys its route needs: same listing.
+        local route_kind, route_what
+        if s.ap_item_received and not waiting_item then
+            route_kind, route_what = State.deferred_route(s.name)
+        end
         local is_deferred = s.ap_item_received
-            and (s.conflict_blocked or s.main_blocked or waiting_item ~= nil)
+            and (s.conflict_blocked or s.main_blocked or waiting_item ~= nil
+                 or route_kind ~= nil)
         if filter_category ~= "All" and s.category ~= filter_category then show = false end
         if show_only_received and not s.received and not is_deferred then show = false end
         if hide_completed and s.completed then show = false end
@@ -3213,6 +3234,9 @@ function M.draw_tab_content(debug)
                 color = COLOR_READY
             elseif waiting_item then
                 status_str = " - deferred (waiting for " .. waiting_item .. ")"
+                color = COLOR_READY
+            elseif route_kind then
+                status_str = " - deferred (" .. route_wait_text(route_kind, route_what) .. ")"
                 color = COLOR_READY
             elseif s.received then
                 -- Unlocked and out in the world: go do it. A main in a chain
