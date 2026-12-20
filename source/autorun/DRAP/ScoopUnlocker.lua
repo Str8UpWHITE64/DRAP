@@ -2808,7 +2808,7 @@ function M.set_save_filename(slot, seed)
     -- silently, resetting progress every session.
     save_filename = string.format("./AP_DRDR_Scoops/DRAP_scoops_%s_%s.json",
         Ledger.file_key(slot or "unknown", seed or "unknown", Shared.sanitize_token),
-        Shared.sanitize_token(seed or "unknown"))
+        Ledger.seed_key(slot or "unknown", seed or "unknown", Shared.sanitize_token))
     M.log("Save filename: " .. save_filename)
 end
 

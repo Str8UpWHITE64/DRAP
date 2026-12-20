@@ -58,7 +58,7 @@ end
 --- so its saves are not orphaned; the folder cannot be moved from Lua.
 local function seed_folder_name(slot_name, seed)
     local safe_slot = Ledger.file_key(slot_name, seed, Shared.sanitize_token)
-    local safe_seed = Shared.sanitize_token(seed)
+    local safe_seed = Ledger.seed_key(slot_name, seed, Shared.sanitize_token)
     local seed_part = (safe_seed ~= "" and safe_seed ~= "nil") and ("_s" .. safe_seed) or ""
     return safe_slot .. seed_part
 end

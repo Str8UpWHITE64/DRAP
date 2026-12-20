@@ -395,7 +395,8 @@ local last_slot_key = nil   -- slot|seed of the last connect this session
 
 local function extract_seed(slot_data)
     local raw = slot_data and (slot_data.seed_name or slot_data.seed or slot_data.seed_id) or "unknown"
-    return Shared.clean_string(raw)
+    -- Identity, not display: every UTF-8 byte stays, as the server spells it.
+    return Shared.raw_name(raw)
 end
 
 local prev_on_slot_connected = AP_BRIDGE.AP_REF.on_slot_connected

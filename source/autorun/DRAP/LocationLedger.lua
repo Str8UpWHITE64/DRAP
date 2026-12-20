@@ -36,7 +36,7 @@ local log = Shared.create_logger("LocationLedger")
 local SCHEMA_VERSION = 2   -- v2: added "sections"; v1 files load unchanged
 
 local FILE = nil
-local SEED = nil       -- the seed token the file is named by
+local SEED = nil       -- the raw seed this ledger is for
 local L = nil         -- the document, nil until init()
 local dirty = false
 
@@ -128,18 +128,105 @@ local CLAIMS_FILE = "./AP_DRDR_Items/AP_DRDR_legacy_claims.json"
 --- other slot is refused, so two slots never both import the same old file.
 --- @param path string The old file's path
 --- @param raw string The slot's raw name
+--- @param seed string|nil The raw seed, when the file name carries one
 --- @return boolean true if the file is (now) this slot's
-function M.claim_legacy(path, raw)
+function M.claim_legacy(path, raw, seed)
     local ok, claims = pcall(load_json_if_exists, CLAIMS_FILE)
     if not ok or type(claims) ~= "table" then claims = {} end
-    local holder = claims[path]
-    if holder ~= nil then return tostring(holder) == raw end
-    claims[path] = raw
+    -- Windows paths are case-insensitive: run+1 and RUN_1 open one file.
+    local folded = path:lower()
+    local holder
+    for k, v in pairs(claims) do
+        if tostring(k):lower() == folded then holder, folded = v, k break end
+    end
+    local id = raw
+    if seed ~= nil then
+        -- Bound to the seed too: run+1 and run_1 share one old file name.
+        -- A slot-only claim from an earlier version names no seed, so it is
+        -- kept for a seed the name leaves alone and refused to the rest.
+        id = raw .. "\n" .. seed
+        if holder ~= nil and tostring(holder) == raw then
+            return Shared.seed_is_path_safe(seed)
+        end
+    end
+    if holder ~= nil then return tostring(holder) == id end
+    claims[folded] = id
     Shared.save_json(CLAIMS_FILE, claims, 2, log)
     return true
 end
 
-local DECISIONS = {}   -- raw|seed -> { mode, foreign }, decided once per run
+local DECISIONS = {}   -- raw slot|raw seed -> decision, made once per run
+
+-- A stored seed equal to this run's raw seed, or absent (old files) unless
+-- strict: a lossy name an unsafe seed adopts must say whose it is, since
+-- several seeds map to it and a file naming none belongs to the plain one.
+local function seed_owned(doc, raw_seed, strict)
+    if doc.seed == nil then return not strict end
+    return tostring(doc.seed) == raw_seed
+end
+
+-- How this slot stores a run whose seed part is `tok`. found: a ledger
+-- already exists there that belongs to this slot and seed. seed_foreign: the
+-- slot's own file at that name was written for a different raw seed.
+local function decide(raw, tok, raw_seed, strict)
+    local d = { mode = "v2", foreign = false, found = false, seed_foreign = false }
+    local doc = load_best(path_for(Shared.slot_key(raw), tok))
+    if doc then
+        if seed_owned(doc, raw_seed, strict) then d.found = true else d.seed_foreign = true end
+        return d
+    end
+    local legacy_path = path_for(Shared.sanitize_token(raw), tok)
+    local old = load_best(legacy_path)
+    if old then
+        local owner = old.slot ~= nil and tostring(old.slot) or nil
+        if (owner == nil or owner == raw or owner == Shared.clean_string(raw))
+            and seed_owned(old, raw_seed, strict)
+            and M.claim_legacy(legacy_path, raw) then
+            d.mode, d.found = "legacy", true
+        else
+            d.foreign = true
+        end
+    end
+    return d
+end
+
+local function decision_for(slot, seed)
+    local raw = tostring(slot or "unknown")
+    local raw_seed = tostring(seed or "unknown")
+    local id = raw .. "|" .. raw_seed
+    local d = DECISIONS[id]
+    if d then return d end
+    local plain = Shared.sanitize_token(raw_seed)
+    local key = Shared.seed_key(raw_seed)
+    local seed_legacy = false
+    local r
+    if key == plain then
+        r = decide(raw, plain, raw_seed)
+        if r.seed_foreign then
+            -- An older seed with a lossy name already sits here.
+            key = Shared.seed_hash_key(raw_seed)
+            r = decide(raw, key, raw_seed)
+        end
+    else
+        r = decide(raw, key, raw_seed)
+        if not r.found then
+            -- A run an older version filed under the lossy seed name is
+            -- this one only when the seed stored in it says so.
+            local old = decide(raw, plain, raw_seed, true)
+            if old.found and Shared.seed_is_path_safe(plain) then
+                local slot_tok = (old.mode == "legacy") and Shared.sanitize_token(raw)
+                    or Shared.slot_key(raw)
+                if M.claim_legacy(path_for(slot_tok, plain) .. "#seed", raw_seed) then
+                    r, key, seed_legacy = old, plain, true
+                end
+            end
+        end
+    end
+    d = { mode = r.mode, foreign = r.foreign, seed_key = key, seed_legacy = seed_legacy,
+          raw_seed = raw_seed }
+    DECISIONS[id] = d
+    return d
+end
 
 --- Which file naming this slot's run uses. Decided once per slot/seed, the
 --- first time anything asks, so every store (ledger, items, save folder,
@@ -151,32 +238,13 @@ local DECISIONS = {}   -- raw|seed -> { mode, foreign }, decided once per run
 ---             name, a namespace old names cannot occupy).
 --- An old ledger is this slot's when the name stored in it is this slot's
 --- name (or its stripped form, which is what older versions stored, or
---- absent) and no other slot has claimed it.
+--- absent) and no other slot has claimed it. The same goes for the seed
+--- stored in it.
 --- @return string mode, boolean foreign true if an old ledger of another
 ---         slot sits under the lossy name
 function M.storage_mode(slot, seed)
-    local safe_seed = Shared.sanitize_token(seed or "unknown")
-    local raw = tostring(slot or "unknown")
-    local id = raw .. "|" .. safe_seed
-    local d = DECISIONS[id]
-    if not d then
-        d = { "v2", false }
-        if not load_best(path_for(Shared.slot_key(raw), safe_seed)) then
-            local legacy_path = path_for(Shared.sanitize_token(raw), safe_seed)
-            local old = load_best(legacy_path)
-            if old then
-                local owner = old.slot ~= nil and tostring(old.slot) or nil
-                if (owner == nil or owner == raw or owner == Shared.clean_string(raw))
-                    and M.claim_legacy(legacy_path, raw) then
-                    d = { "legacy", false }
-                else
-                    d = { "v2", true }
-                end
-            end
-        end
-        DECISIONS[id] = d
-    end
-    return d[1], d[2]
+    local d = decision_for(slot, seed)
+    return d.mode, d.foreign
 end
 
 --- The slot part of a per-slot file name for this run: legacy_fn(slot) for
@@ -189,6 +257,16 @@ function M.file_key(slot, seed, legacy_fn)
     return Shared.slot_key(slot)
 end
 
+--- The seed part of a per-run file name: legacy_fn(seed) for a run an older
+--- version filed under the lossy seed name, Shared.seed_key(seed) otherwise
+--- (the seed's own text when it is already safe, so those never change).
+--- @param legacy_fn function the caller's old naming function
+function M.seed_key(slot, seed, legacy_fn)
+    local d = decision_for(slot, seed)
+    if d.seed_legacy then return legacy_fn(d.raw_seed) end
+    return d.seed_key
+end
+
 --- Initializes (or re-initializes) the ledger for a slot/seed.
 --- @param slot string The raw slot name (Shared.raw_name)
 --- @param seed string
@@ -198,12 +276,11 @@ end
 ---        if no other slot has claimed it.
 --- @return number count of locations in the ledger after init
 function M.init(slot, seed, legacy_names, legacy_path)
-    local safe_seed = Shared.sanitize_token(seed or "unknown")
     local raw = tostring(slot or "unknown")
     local mode, foreign = M.storage_mode(slot, seed)
     local key = (mode == "legacy") and Shared.sanitize_token(raw) or Shared.slot_key(raw)
-    FILE = path_for(key, safe_seed)
-    SEED = safe_seed
+    FILE = path_for(key, M.seed_key(slot, seed, Shared.sanitize_token))
+    SEED = tostring(seed or "unknown")
     -- The checks file of the pre-ledger era is named by the same lossy
     -- name; when another slot's ledger already holds that name it is theirs.
     if foreign then legacy_names = nil end
@@ -226,7 +303,8 @@ function M.init(slot, seed, legacy_names, legacy_path)
             locations = {},
         }
         local migrated = 0
-        if legacy_names and legacy_path and not M.claim_legacy(legacy_path, raw) then
+        if legacy_names and legacy_path
+            and not M.claim_legacy(legacy_path, raw, tostring(seed or "unknown")) then
             log("old checks file " .. legacy_path .. " was taken by another slot; not importing")
             legacy_names = nil
         end
@@ -258,9 +336,14 @@ function M.is_init()
     return L ~= nil
 end
 
---- The seed this ledger file belongs to (as its file name has it), or nil.
+--- The raw seed this ledger belongs to, or nil.
 function M.seed_token()
     return L and SEED or nil
+end
+
+--- True when `seed` (as the server reports it) is the seed of the open ledger.
+function M.seed_matches(seed)
+    return L ~= nil and SEED == Shared.raw_name(seed)
 end
 
 --- Records a locally-detected check. Persists immediately when new.

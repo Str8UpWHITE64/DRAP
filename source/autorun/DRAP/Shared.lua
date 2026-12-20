@@ -276,14 +276,55 @@ end
 --- under (even one literally called "Sam_h3fa7357c") can equal a new key.
 --- @param raw any The slot name as Shared.raw_name returns it
 --- @return string e.g. "Player_1~h1a2b3c4d"
-function Shared.slot_key(raw)
-    local str = tostring(raw == nil and "" or raw)
+local function fnv1a(str)
     local h = 2166136261
     for i = 1, #str do
         h = ((h ~ str:byte(i)) * 16777619) & 0xFFFFFFFF
     end
+    return string.format("h%08x", h)
+end
+
+function Shared.slot_key(raw)
+    local str = tostring(raw == nil and "" or raw)
     local readable = Shared.sanitize_token(str):sub(1, 40):gsub("_+$", "")
-    return readable .. "~" .. string.format("h%08x", h)
+    return readable .. "~" .. fnv1a(str)
+end
+
+--- The seed part of a file or folder name, unique per raw seed. A seed
+--- that sanitize_token leaves alone (every numeric seed, any plain name)
+--- keeps its own text, so existing files stay where they are. One it would
+--- change ("run__1" and "run_1" both become run_1) gets the readable part
+--- plus a hash of the raw seed, as slot_key does.
+--- @param raw any The seed as the server reports it
+--- @return string
+function Shared.seed_key(raw)
+    local str = tostring(raw == nil and "unknown" or raw)
+    if Shared.seed_is_path_safe(str) then return str end
+    return Shared.seed_hash_key(str)
+end
+
+local RESERVED = { con = true, prn = true, aux = true, nul = true }
+for i = 1, 9 do RESERVED["com" .. i] = true; RESERVED["lpt" .. i] = true end
+
+--- True when the seed can be a path component as written: sanitize_token
+--- leaves it alone and Windows will not rewrite it. Windows drops a
+--- trailing dot or space ("run." opens "run") and treats device names
+--- (CON, NUL, COM1, with or without an extension) specially, so those get
+--- the hashed form like any other seed the file name would change.
+function Shared.seed_is_path_safe(raw)
+    local str = tostring(raw == nil and "unknown" or raw)
+    if Shared.sanitize_token(str) ~= str then return false end
+    if str:find("[%. ]$") then return false end
+    if RESERVED[(str:match("^[^%.]*") or str):lower()] then return false end
+    return true
+end
+
+--- The hashed form of a seed, used even for a seed that is already safe
+--- when an older file of another seed occupies its plain name.
+function Shared.seed_hash_key(raw)
+    local str = tostring(raw == nil and "unknown" or raw)
+    local readable = Shared.sanitize_token(str):sub(1, 40):gsub("_+$", "")
+    return readable .. "~" .. fnv1a(str)
 end
 
 ------------------------------------------------------------

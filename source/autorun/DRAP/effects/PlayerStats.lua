@@ -718,7 +718,7 @@ function M.set_save_filename(slot, seed)
     save_filename = string.format(
         "./AP_DRDR_Scoops/DRAP_player_stats_%s_%s.json",
         Ledger.file_key(slot or "0", seed or "0", Shared.sanitize_token),
-        Shared.sanitize_token(seed or "0"))
+        Ledger.seed_key(slot or "0", seed or "0", Shared.sanitize_token))
     log("Save filename: " .. save_filename)
 end
 

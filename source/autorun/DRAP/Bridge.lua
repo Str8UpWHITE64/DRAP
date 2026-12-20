@@ -44,6 +44,7 @@ local RECEIVED_ITEMS_BY_NAME = {}
 local last_item_index = -1
 local RECEIVED_ITEMS_FILE = nil
 local RECEIVED_ITEMS_SLOT = nil   -- raw slot name stored in the file
+local RECEIVED_ITEMS_SEED = nil   -- raw seed stored in the file
 
 -- Forward declaration: M.check references save_received_items, defined later.
 local save_received_items
@@ -730,9 +731,9 @@ local function ledger_matches_room()
     if not client then return true end
     local ok, seed = pcall(function() return client:get_seed() end)
     if not ok or seed == nil then return true end
-    seed = Shared.sanitize_token(tostring(seed))
-    if seed == "" then return true end
-    return seed == Ledger.seed_token()
+    seed = tostring(seed)
+    if Shared.raw_name(seed) == "" then return true end
+    return Ledger.seed_matches(Shared.raw_name(seed))
 end
 
 -- Apply a batch of server-checked location ids to the ledger.
@@ -805,6 +806,7 @@ function M.load_completed_checks()
     -- or another slot already imported it.)
     local legacy_file = "./AP_DRDR_Items/AP_DRDR_checks_"
         .. safe_filename(ledger_slot) .. "_" .. safe_filename(ledger_seed) .. ".json"
+    -- (run+1 and run_1 share that name; Ledger.init binds the import to one.)
     local probe = io.open(legacy_file, "r")
     if probe then
         local has_content = probe:read(1) ~= nil
@@ -1378,9 +1380,10 @@ end
 
 
 function M.set_received_items_filename(slot_name, seed)
-    local sd = safe_filename(seed)
+    local sd = Ledger.seed_key(slot_name, seed, safe_filename)
     local slot = Ledger.file_key(slot_name, seed, safe_filename)
     RECEIVED_ITEMS_SLOT = tostring(slot_name or "")
+    RECEIVED_ITEMS_SEED = tostring(seed or "unknown")
     RECEIVED_ITEMS_FILE = "./AP_DRDR_Items/AP_DRDR_items_" .. slot .. "_" .. sd .. ".json"
 end
 
@@ -1388,6 +1391,7 @@ save_received_items = function()
     if not RECEIVED_ITEMS_FILE then return end
     local data = {
         slot = RECEIVED_ITEMS_SLOT,
+        seed = RECEIVED_ITEMS_SEED,
         last_item_index = last_item_index or -1,
         items = RECEIVED_ITEMS or {},
     }
@@ -1417,6 +1421,11 @@ function M.load_received_items()
     local data = Shared.load_json(RECEIVED_ITEMS_FILE, M.log)
     if data and data.slot ~= nil and tostring(data.slot) ~= RECEIVED_ITEMS_SLOT then
         M.log.warn("received-items file belongs to slot '" .. tostring(data.slot)
+            .. "', not this one; starting fresh")
+        data = nil
+    end
+    if data and data.seed ~= nil and tostring(data.seed) ~= RECEIVED_ITEMS_SEED then
+        M.log.warn("received-items file belongs to seed '" .. tostring(data.seed)
             .. "', not this one; starting fresh")
         data = nil
     end
