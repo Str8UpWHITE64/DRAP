@@ -47,10 +47,11 @@ local ENDING_JUMP_TRIGGERS = {
     [1311] = { name = "Zombie Jessie to Get Bit!" },
 }
 
-local HIDEOUT_AREA_INDEX = 1025
-local NORTH_PLAZA_AREA_INDEX = 1024
-local PARADISE_PLAZA_AREA_INDEX = 512
-local ENTRANCE_PLAZA_AREA_INDEX = 256   -- AreaManager mAreaIndex for s100
+local AREA = {}
+AREA.HIDEOUT = 1025
+AREA.NORTH_PLAZA = 1024
+AREA.PARADISE_PLAZA = 512
+AREA.ENTRANCE_PLAZA = 256   -- AreaManager mAreaIndex for s100
 
 -- Simone Ravendark's corner of Paradise Plaza. Flag 295 tells the game Isabela
 -- is back in the Security Room, which Simone checks before agreeing to follow.
@@ -324,7 +325,8 @@ local last_enforcement_time = 0
 local ENFORCEMENT_COOLDOWN = 1.0
 local COMPLETION_GRACE_SECONDS = 3
 local pending_suppress = {}
-local on_completion_detected_callback = nil
+local CALLBACKS = {}
+CALLBACKS.on_completion_detected = nil
 
 -- Log-spam suppression: last cascade-clear signature + completion events
 -- already logged. Without it, the Savior-mode oscillation between force-
@@ -337,9 +339,9 @@ local psycho_mode_enabled = false
 local cult_limited_enabled = false
 local door_randomizer_enabled = false
 local goal_mode = 0   -- 0 = Ending S, 1 = Ending A, 2 = Savior
-local on_ap_activated_callback = nil
-local on_time_freeze_callback = nil
-local on_time_unfreeze_callback = nil
+CALLBACKS.on_ap_activated = nil
+CALLBACKS.on_time_freeze = nil
+CALLBACKS.on_time_unfreeze = nil
 local professor_276_disabled = false -- tracks one-time disable of flag 276 for Rescue the Professor
 local save_filename = nil
 
@@ -364,9 +366,10 @@ local jessie_false_since = nil
 -- flags is dropped. Turned off only after a confirmed dwell in game, so a
 -- load window cannot flip it, and so loading a 72-hour save of the same
 -- seed after Overtime hands the mall back to the mod.
-local OVERTIME_FLAG = 312
-local OVERTIME_OFF_CONFIRM_SECONDS = 5.0
-local overtime_off_since = nil
+local OVERTIME = {}
+OVERTIME.FLAG = 312
+OVERTIME.OFF_CONFIRM_SECONDS = 5.0
+OVERTIME.off_since = nil
 
 -- Each main's completion flag is also the next main's controlled flag
 -- (Jessie's Discovery ends on 302, The Butcher's primary), which the
@@ -384,20 +387,20 @@ local overtime_off_since = nil
 -- the Overtime items with her (RobaRising, 2026-10-08). Every flag a main
 -- owns is on in a vanilla Overtime save except these two of The Last
 -- Resort's, so they stay as they are.
-local OVERTIME_HIDEOUT_FLAGS = { 301, 355 }
+OVERTIME.HIDEOUT_FLAGS = { 301, 355 }
 -- 276 is event 16's record (the walk into Entrance Plaza that opens Rescue
 -- the Professor) and 275 its trigger. The restore puts 275 back, and the EP
 -- door toggle held 276 off everywhere but Paradise Plaza, so walking in from
 -- Al Fresca in Overtime replayed the cutscene and reset the mall (RobaRising,
 -- 2026-10-13). Vanilla Overtime has 276 on; it goes back on here and the
 -- toggle stands down for Overtime.
-local OVERTIME_EP_DOOR_FLAG = 276
-local OVERTIME_LEAVE_OFF = {
+OVERTIME.EP_DOOR_FLAG = 276
+OVERTIME.LEAVE_OFF = {
     [443] = true,  -- HAVING_BOM
     [452] = true,  -- EVM37A_RIDE_OFF
 }
-local HIDEOUT_DONE_FLAG = 2322
-local overtime_story_restored = false
+OVERTIME.HIDEOUT_DONE_FLAG = 2322
+OVERTIME.story_restored = false
 
 function M.is_currently_unlocking()
     return currently_unlocking
@@ -552,7 +555,7 @@ local pending_checks = {}
 -- Main finishes the hook saw since the last drain, whether queued or not.
 local main_finishes_seen = 0
 -- Overtime started from the title menu (12-day entry), not by playing Day 3.
-local overtime_from_title = false
+OVERTIME.from_title = false
 -- FLAG_TRIGGERS the hook saw, applied on the frame (none in Overtime).
 local pending_triggers = {}
 
@@ -585,16 +588,17 @@ local pending_triggers = {}
 --
 -- 150 specifically because 140..159 matches no flow-specific enemy row, so
 -- Entrance Plaza falls through to the normal day/night ladder.
-local EP_SHUTTER_FLOW = 150
-local EP_MISSION_FLOW_LO = 100    -- Backup for Brad, hands off
-local EP_MISSION_FLOW_HI = 129
+local EP_FLOW = {}
+EP_FLOW.SHUTTER = 150
+EP_FLOW.MISSION_LO = 100    -- Backup for Brad, hands off
+EP_FLOW.MISSION_HI = 129
 
 -- Diagnostic switch for issue #32 (Brad sticks around after Odd Old Man).
 -- Odd Old Man leaves flow at 130 and this raises it to 150 within a tick; if
 -- Brad's despawn is driven by that state we are overwriting it before the
 -- engine acts on it. drap_ep_flow_hold(false) suspends the raise so that can
 -- be tested without turning ScoopSanity off.
-local ep_flow_hold_enabled = true
+EP_FLOW.hold_enabled = true
 
 local function flow_manager()
     local td = Shared.safe(function()
@@ -607,10 +611,10 @@ local function flow_manager()
     return Shared.safe(function() return m:call(nil) end)
 end
 
-local _flow_logged = nil
+EP_FLOW.logged = nil
 
 local function hold_ep_shutter_flow()
-    if not ep_flow_hold_enabled then return end
+    if not EP_FLOW.hold_enabled then return end
     if not scoop_sanity_enabled then return end
     if not State.is_activated() then return end
     -- The 72-hour shutter state has no business being forced in Overtime.
@@ -623,21 +627,21 @@ local function hold_ep_shutter_flow()
     local mgr = flow_manager()
     if not mgr then return end
     local cur = tonumber(Shared.safe(function() return mgr:call("getGameFlow") end))
-    if not cur or cur >= EP_SHUTTER_FLOW then return end
+    if not cur or cur >= EP_FLOW.SHUTTER then return end
     -- Backup for Brad is mid-flight; let it run its own progression. Once it
     -- is done the band is fair game: a save reloaded from before the Odd Old
     -- Man cutscene comes back at 110, and the Food Court's escort layout
     -- (uNpc2a, flow 110) places Brad again on every load while it stays there.
-    if cur >= EP_MISSION_FLOW_LO and cur <= EP_MISSION_FLOW_HI
+    if cur >= EP_FLOW.MISSION_LO and cur <= EP_FLOW.MISSION_HI
         and not M.is_scoop_completed("Backup for Brad") then
         return
     end
 
-    local ok = pcall(function() mgr:call("setGameFlow", EP_SHUTTER_FLOW) end)
-    if ok and _flow_logged ~= cur then
-        _flow_logged = cur
+    local ok = pcall(function() mgr:call("setGameFlow", EP_FLOW.SHUTTER) end)
+    if ok and EP_FLOW.logged ~= cur then
+        EP_FLOW.logged = cur
         M.log(string.format("EP shutters: game flow %d -> %d", cur,
-            EP_SHUTTER_FLOW))
+            EP_FLOW.SHUTTER))
     end
 end
 
@@ -647,15 +651,17 @@ end
 -- awake record in the area being loaded, so a second Brad stays in the Food
 -- Court. Once DRAP has Backup for Brad done, a record still in escort is put
 -- to sleep the way the cutscene would. Only escort is touched.
-local BRAD_ESCORT_STYPE = 33
-local LIVE_STATE_ESCORT, LIVE_STATE_SLEEP = 8, 9
-local _brad_record_check_at = 0
+local BRAD = {}
+BRAD.ESCORT_STYPE = 33
+BRAD.LIVE_ESCORT = 8
+BRAD.LIVE_SLEEP = 9
+BRAD.record_check_at = 0
 
 local function settle_brad_record()
     if not scoop_sanity_enabled or not State.is_activated() then return end
     if State.is_endgame_reached() then return end
-    if os.clock() - _brad_record_check_at < 1.0 then return end
-    _brad_record_check_at = os.clock()
+    if os.clock() - BRAD.record_check_at < 1.0 then return end
+    BRAD.record_check_at = os.clock()
     if not M.is_scoop_completed("Backup for Brad") then return end
 
     local mgr = sdk.get_managed_singleton("app.solid.gamemastering.NpcManager")
@@ -665,10 +671,10 @@ local function settle_brad_record()
         local info = Shared.get_collection_item(list, i)
         local stype = info and Shared.to_int(Shared.safe(function()
             return info:get_field("<Name>k__BackingField") end))
-        if stype == BRAD_ESCORT_STYPE then
+        if stype == BRAD.ESCORT_STYPE then
             local state = Shared.to_int(Shared.safe(function() return info:get_field("mLiveState") end))
-            if state == LIVE_STATE_ESCORT then
-                pcall(function() info:call("setLiveState", LIVE_STATE_SLEEP) end)
+            if state == BRAD.LIVE_ESCORT then
+                pcall(function() info:call("setLiveState", BRAD.LIVE_SLEEP) end)
                 M.log("Brad's escort record was awake after Backup for Brad -- put to sleep")
             end
             return
@@ -725,7 +731,7 @@ end
 -- Is the player standing with Simone? Area first, so the position read is
 -- skipped everywhere else.
 local function player_is_with_simone()
-    if get_current_area_index() ~= PARADISE_PLAZA_AREA_INDEX then return false end
+    if get_current_area_index() ~= AREA.PARADISE_PLAZA then return false end
     local x, y, z = get_player_pos_xyz()
     if not x then return false end
     return x >= SIMONE_BOX.min_x and x <= SIMONE_BOX.max_x
@@ -977,7 +983,7 @@ local function enforce_flags_legacy()
                            and not completed_scoops["Hideout"]
         if not hideout_active then
             local area = get_current_area_index()
-            if area == NORTH_PLAZA_AREA_INDEX then
+            if area == AREA.NORTH_PLAZA then
                 if not raw_check_flag(355) then
                     currently_unlocking = true
                     raw_set_flag_on(355)
@@ -986,7 +992,7 @@ local function enforce_flags_legacy()
                         M.log("Area toggle: enabled flag 355 (player in North Plaza)")
                     end
                 end
-            elseif area == HIDEOUT_AREA_INDEX then
+            elseif area == AREA.HIDEOUT then
                 if raw_check_flag(355) then
                     raw_set_flag_off(355)
                     if verbose_logging then
@@ -1250,11 +1256,12 @@ end
 -- holding 265 on during activation (engine marks the scoop active without
 -- creating the survivor's NpcBaseInfo, persisted); 265 is no longer
 -- steady-state enforced. drap_reconciler("shadow") reverts live.
-local reconciler_mode = "active"   -- off | shadow | active
-local reconciler_policies = nil
-local last_reconciler_stats = nil
+local RECON = {}
+RECON.mode = "active"   -- off | shadow | active
+RECON.policies = nil
+RECON.last_stats = nil
 
-local reconciler_io = {
+RECON.io = {
     read = raw_check_flag,
     set = function(fid, on, shielded)
         if shielded then currently_unlocking = true end
@@ -1264,8 +1271,8 @@ local reconciler_io = {
 }
 
 local function get_reconciler_policies()
-    if not reconciler_policies then
-        reconciler_policies = FlagPolicies.build({
+    if not RECON.policies then
+        RECON.policies = FlagPolicies.build({
             scoop_data = SCOOP_DATA,
             controlled_flags = CONTROLLED_FLAGS,
             cascade_flags = CASCADE_FLAGS,
@@ -1279,7 +1286,7 @@ local function get_reconciler_policies()
             cult_off = CULT_OFF,
         })
     end
-    return reconciler_policies
+    return RECON.policies
 end
 
 -- Reconciler findings go to the console + re2_framework_log.txt (M.log)
@@ -1303,9 +1310,9 @@ local function build_reconciler_ctx()
         goal_mode = goal_mode,
         door_randomizer = door_randomizer_enabled,
         area = get_current_area_index(),
-        hideout_area = HIDEOUT_AREA_INDEX,
-        north_plaza_area = NORTH_PLAZA_AREA_INDEX,
-        paradise_area = PARADISE_PLAZA_AREA_INDEX,
+        hideout_area = AREA.HIDEOUT,
+        north_plaza_area = AREA.NORTH_PLAZA,
+        paradise_area = AREA.PARADISE_PLAZA,
         world_stable = M.is_world_stable and M.is_world_stable() or false,
         check_flag = raw_check_flag,
         never_off = ScoopFinish.never_off,
@@ -1351,22 +1358,22 @@ local function enforce_flags()
     local Ending = AP and AP.effects and AP.effects.EndingSequence
     if Ending and Ending.is_jumping and Ending.is_jumping() then return end
 
-    if reconciler_mode == "active" then
+    if RECON.mode == "active" then
         -- The controlled-off claims subsume hook-flagged suppression;
         -- drop the queue so it can't grow unbounded.
         pending_suppress = {}
-        last_reconciler_stats = Reconciler.tick(
+        RECON.last_stats = Reconciler.tick(
             get_reconciler_policies(), build_reconciler_ctx(),
-            reconciler_io, "active", reconciler_log)
+            RECON.io, "active", reconciler_log)
         return
     end
 
     enforce_flags_legacy()
 
-    if reconciler_mode == "shadow" then
-        last_reconciler_stats = Reconciler.tick(
+    if RECON.mode == "shadow" then
+        RECON.last_stats = Reconciler.tick(
             get_reconciler_policies(), build_reconciler_ctx(),
-            reconciler_io, "shadow", reconciler_log)
+            RECON.io, "shadow", reconciler_log)
     end
 end
 
@@ -1375,14 +1382,14 @@ function M.set_reconciler_mode(mode)
         M.log("Reconciler mode must be off | shadow | active")
         return false
     end
-    reconciler_mode = mode
+    RECON.mode = mode
     Reconciler.reset_log_dedup()
     M.log("Reconciler mode: " .. mode)
     return true
 end
 
-function M.get_reconciler_mode() return reconciler_mode end
-function M.get_reconciler_stats() return last_reconciler_stats end
+function M.get_reconciler_mode() return RECON.mode end
+function M.get_reconciler_stats() return RECON.last_stats end
 
 local function install_hooks()
     if hooks_installed or hook_install_attempted then return end
@@ -1622,7 +1629,7 @@ local function activate_ap(reason)
         end
     end
     State.on_activated()
-    if on_ap_activated_callback then pcall(on_ap_activated_callback) end
+    if CALLBACKS.on_ap_activated then pcall(CALLBACKS.on_ap_activated) end
     -- If the player is already standing in a fixup-eligible scene (e.g. s136
     -- when Jessie is met), apply now since onLoadMapEvent won't fire again.
     if _G.AP and _G.AP.SceneFixups and _G.AP.SceneFixups.apply_for_current_scene then
@@ -1643,8 +1650,8 @@ local function process_milestone(event_desc)
         State.set_time_frozen(true)
         M.log("MILESTONE: Time freeze triggered (ScoopSanity)")
 
-        if on_time_freeze_callback then
-            pcall(on_time_freeze_callback)
+        if CALLBACKS.on_time_freeze then
+            pcall(CALLBACKS.on_time_freeze)
         end
         save_state()
         return true
@@ -1844,9 +1851,9 @@ end
 -- unlocks are held until the player has left Entrance Plaza and no Brad
 -- record is still placed there. The record check is capped after the
 -- player leaves, so a lingering record cannot hold the story forever.
-local BRAD_STYPES = { 33, 37, 60, 68, 69, 70 }
-local BRAD_SETTLE_CAP_SECONDS = 90.0
-local brad_player_left_at = nil
+BRAD.STYPES = { 33, 37, 60, 68, 69, 70 }
+BRAD.SETTLE_CAP_SECONDS = 90.0
+BRAD.player_left_at = nil
 
 local function brad_still_leaving()
     if not M.is_scoop_completed("Backup for Brad") then return nil end
@@ -1857,20 +1864,20 @@ local function brad_still_leaving()
             return nil
         end
     end
-    if get_current_area_index() == ENTRANCE_PLAZA_AREA_INDEX then
-        brad_player_left_at = nil
+    if get_current_area_index() == AREA.ENTRANCE_PLAZA then
+        BRAD.player_left_at = nil
         return "Brad is still leaving Entrance Plaza"
     end
-    brad_player_left_at = brad_player_left_at or os.clock()
-    if os.clock() - brad_player_left_at > BRAD_SETTLE_CAP_SECONDS then return nil end
+    BRAD.player_left_at = BRAD.player_left_at or os.clock()
+    if os.clock() - BRAD.player_left_at > BRAD.SETTLE_CAP_SECONDS then return nil end
     local mgr = sdk.get_managed_singleton("app.solid.gamemastering.NpcManager")
     if not mgr then return nil end
-    for _, stype in ipairs(BRAD_STYPES) do
+    for _, stype in ipairs(BRAD.STYPES) do
         local info = Shared.safe(function() return mgr:call("searchInformation", stype) end)
         if info then
             local dead = Shared.safe(function() return info:call("isDead") end)
             local area = Shared.to_int(Shared.safe(function() return info:get_field("mAreaNo") end))
-            if dead ~= true and area == ENTRANCE_PLAZA_AREA_INDEX then
+            if dead ~= true and area == AREA.ENTRANCE_PLAZA then
                 return "Brad has not left Entrance Plaza yet"
             end
         end
@@ -1915,7 +1922,7 @@ State.init({
     prologue_done = function()
         if raw_check_flag(263) ~= true or raw_check_flag(264) ~= true then return false end
         local area = get_current_area_index()
-        return area ~= nil and area ~= ENTRANCE_PLAZA_AREA_INDEX
+        return area ~= nil and area ~= AREA.ENTRANCE_PLAZA
     end,
     on_state_changed = function() save_state() end,
     -- A pre-Jessie world on the same seed is a new world. The state machine
@@ -1986,7 +1993,7 @@ local WORLD_STABLE_SECONDS = 2.0
 local world_stable_since = nil
 local pending_world_unlocks = {}
 local pending_world_reapply = false
-local pending_brad_unlocks = {}
+BRAD.pending_unlocks = {}
 
 -- Scoops whose set-piece is a vehicle the AREA TRANSITION places: the
 -- convicts' jeep in Leisure Park and Carlito's truck in the Maintenance
@@ -2010,7 +2017,7 @@ M.is_world_stable = world_stable
 
 function M.is_unlock_parked(scoop_name)
     return pending_world_unlocks[scoop_name] == true
-        or pending_brad_unlocks[scoop_name] == true
+        or BRAD.pending_unlocks[scoop_name] == true
         or pending_area_unlocks[scoop_name] ~= nil
 end
 
@@ -2026,7 +2033,7 @@ function M.unlock_scoop(scoop_name)
     if data and data.category == "Main" then
         local why = brad_still_leaving()
         if why then
-            pending_brad_unlocks[scoop_name] = true
+            BRAD.pending_unlocks[scoop_name] = true
             M.log(string.format("%s -- parking unlock of '%s'", why, scoop_name))
             return false, "brad"
         end
@@ -2210,11 +2217,11 @@ local function update_world_stability()
             M.unlock_scoop(n)
         end
     end
-    if next(pending_brad_unlocks) and not brad_still_leaving() then
+    if next(BRAD.pending_unlocks) and not brad_still_leaving() then
         local names = {}
-        for n in pairs(pending_brad_unlocks) do table.insert(names, n) end
+        for n in pairs(BRAD.pending_unlocks) do table.insert(names, n) end
         table.sort(names, by_receipt)
-        pending_brad_unlocks = {}
+        BRAD.pending_unlocks = {}
         for _, n in ipairs(names) do
             M.log(string.format("Brad has left -- applying parked unlock '%s'", n))
             M.unlock_scoop(n)
@@ -2448,7 +2455,7 @@ function M.reset_all()
     time_skips_fired = {}
     snuff_shot_j_sent = false
     pending_world_unlocks = {}
-    pending_brad_unlocks = {}
+    BRAD.pending_unlocks = {}
     pending_area_unlocks = {}
     State.reset_all()
 end
@@ -2463,7 +2470,7 @@ function M.reset_world()
     -- Unlocks parked for the last slot are not the new slot's to apply.
     pending_world_unlocks = {}
     pending_world_reapply = false
-    pending_brad_unlocks = {}
+    BRAD.pending_unlocks = {}
     pending_area_unlocks = {}
 end
 
@@ -2625,7 +2632,7 @@ function M.get_triggers()
 end
 
 function M.set_completion_callback(callback)
-    on_completion_detected_callback = callback
+    CALLBACKS.on_completion_detected = callback
     M.log("Completion callback " .. (callback and "SET" or "CLEARED"))
 end
 
@@ -2777,17 +2784,17 @@ function M.set_door_randomizer_enabled(enabled)
 end
 
 function M.set_ap_activated_callback(callback)
-    on_ap_activated_callback = callback
+    CALLBACKS.on_ap_activated = callback
     M.log("AP activated callback " .. (callback and "SET" or "CLEARED"))
 end
 
 function M.set_time_freeze_callback(callback)
-    on_time_freeze_callback = callback
+    CALLBACKS.on_time_freeze = callback
     M.log("Time freeze callback " .. (callback and "SET" or "CLEARED"))
 end
 
 function M.set_time_unfreeze_callback(callback)
-    on_time_unfreeze_callback = callback
+    CALLBACKS.on_time_unfreeze = callback
     M.log("Time unfreeze callback " .. (callback and "SET" or "CLEARED"))
 end
 
@@ -2832,9 +2839,10 @@ end
 -- always arrive in order and KentChain never juggles them out of order. A
 -- copy is known by its server item index; replays on reconnect come back
 -- with the same indexes, so each copy keeps its day.
-local kent_progression = { "Cut from the Same Cloth", "Photo Challenge", "Photographer's Pride" }
-local kent_copy_day = {}    -- item index -> day number
-local kent_copies = 0
+local KENT = {}
+KENT.progression = { "Cut from the Same Cloth", "Photo Challenge", "Photographer's Pride" }
+KENT.copy_day = {}    -- item index -> day number
+KENT.copies = 0
 
 --- The Kent days this seed plays, in unlock order (slot data).
 --- Camera Item: Kent's first scoop and Gun Shop Standoff wait for the Camera.
@@ -2892,26 +2900,26 @@ end
 --- them or the next copy would count from day 1 again.
 function M.set_kent_progression(days, new_world)
     if type(days) == "table" and #days > 0 then
-        kent_progression = {}
-        for i, d in ipairs(days) do kent_progression[i] = tostring(d) end
+        KENT.progression = {}
+        for i, d in ipairs(days) do KENT.progression[i] = tostring(d) end
     end
     if new_world then
-        kent_copy_day = {}
-        kent_copies = 0
+        KENT.copy_day = {}
+        KENT.copies = 0
     end
-    M.log("Kent progression: " .. table.concat(kent_progression, " -> "))
+    M.log("Kent progression: " .. table.concat(KENT.progression, " -> "))
 end
 
 local function receive_progressive_kent(net_item, sender_name)
     local index = net_item and tonumber(net_item.index)
     if index and index < 0 then index = nil end
-    local day_no = index and kent_copy_day[index]
+    local day_no = index and KENT.copy_day[index]
     if not day_no then
-        kent_copies = kent_copies + 1
-        day_no = kent_copies
-        if index then kent_copy_day[index] = day_no end
+        KENT.copies = KENT.copies + 1
+        day_no = KENT.copies
+        if index then KENT.copy_day[index] = day_no end
     end
-    local day = kent_progression[day_no]
+    local day = KENT.progression[day_no]
     if not day then
         M.log(string.format("Progressive Kent Scoop #%d from %s -- more copies than Kent days, ignored",
             day_no, tostring(sender_name or "?")))
@@ -2942,9 +2950,10 @@ function M.register_with_ap_bridge(ap_bridge)
     return count + 1
 end
 
-local filter_category = "All"
-local show_only_received = false
-local hide_completed = false
+local LIST_UI = {}
+LIST_UI.filter_category = "All"
+LIST_UI.show_only_received = false
+LIST_UI.hide_completed = false
 
 -- Survivors and psychopaths used to get their own tints, which competed with
 -- the state colors on the same row -- a green survivor and a green "you can
@@ -3080,16 +3089,16 @@ function M.draw_tab_content(debug)
             M.set_scoop_sanity_enabled(not scoop_sanity_enabled)
         end
         imgui.same_line()
-        local rec_stats = last_reconciler_stats
-        local rec_str = "Rec: " .. reconciler_mode
+        local rec_stats = RECON.last_stats
+        local rec_str = "Rec: " .. RECON.mode
         if rec_stats and rec_stats.mismatches then
             rec_str = rec_str .. string.format(" (%d div)", rec_stats.mismatches)
         end
         local rec_color = 0xFFAAAAAA
-        if reconciler_mode == "shadow" then
+        if RECON.mode == "shadow" then
             rec_color = (rec_stats and rec_stats.mismatches and rec_stats.mismatches > 0)
                 and 0xFF0088FF or 0xFF00FF00
-        elseif reconciler_mode == "active" then
+        elseif RECON.mode == "active" then
             rec_color = 0xFF00FFFF
         end
         imgui.text_colored(rec_str, rec_color)
@@ -3278,19 +3287,19 @@ function M.draw_tab_content(debug)
 
         imgui.text("Filter:")
         imgui.same_line()
-        if imgui.button("All##f") then filter_category = "All" end
+        if imgui.button("All##f") then LIST_UI.filter_category = "All" end
         imgui.same_line()
-        if imgui.button("Main##f") then filter_category = "Main" end
+        if imgui.button("Main##f") then LIST_UI.filter_category = "Main" end
         imgui.same_line()
-        if imgui.button("Survivor##f") then filter_category = "Survivor" end
+        if imgui.button("Survivor##f") then LIST_UI.filter_category = "Survivor" end
         imgui.same_line()
-        if imgui.button("Psycho##f") then filter_category = "Psychopath" end
+        if imgui.button("Psycho##f") then LIST_UI.filter_category = "Psychopath" end
 
-        local recv_changed, recv_val = imgui.checkbox("Show only received", show_only_received)
-        if recv_changed then show_only_received = recv_val end
+        local recv_changed, recv_val = imgui.checkbox("Show only received", LIST_UI.show_only_received)
+        if recv_changed then LIST_UI.show_only_received = recv_val end
         imgui.same_line()
-        local hide_changed, hide_val = imgui.checkbox("Hide completed", hide_completed)
-        if hide_changed then hide_completed = hide_val end
+        local hide_changed, hide_val = imgui.checkbox("Hide completed", LIST_UI.hide_completed)
+        if hide_changed then LIST_UI.hide_completed = hide_val end
 
         imgui.separator()
     end
@@ -3338,9 +3347,9 @@ function M.draw_tab_content(debug)
         local is_deferred = s.ap_item_received
             and (s.conflict_blocked or s.main_blocked or waiting_item ~= nil
                  or route_kind ~= nil)
-        if filter_category ~= "All" and s.category ~= filter_category then show = false end
-        if show_only_received and not s.received and not is_deferred then show = false end
-        if hide_completed and s.completed then show = false end
+        if LIST_UI.filter_category ~= "All" and s.category ~= LIST_UI.filter_category then show = false end
+        if LIST_UI.show_only_received and not s.received and not is_deferred then show = false end
+        if LIST_UI.hide_completed and s.completed then show = false end
         if not debug and s.category == "Main" then show = false end
         -- "Special" is not a scoop the player works on -- it is the
         -- Maintenance Tunnel Access Key, which lives here only so receiving
@@ -3654,55 +3663,56 @@ end
 -- the case itself when the player presses Accept, so nothing is raised while
 -- the loop is paused. ScoopFinish's own rule covers this case too; this stays
 -- as a second net.
-local LAST_RESORT = "The Last Resort"
-local LAST_RESORT_FINISH_FLAG = 839
-local LAST_RESORT_CUTSCENE_FLAG = 298          -- EV_EVENT37_A1, the exit cutscene
-local LAST_RESORT_TRUCK_FLAGS = { 2066, 2067, 2068, 2069, 2070 }
-local LAST_RESORT_SCENE = "s700"               -- Leisure Park
-local LAST_RESORT_WAIT_SECONDS = 5.0
-local last_resort_ready_since = nil
-local last_resort_next_check = 0
+local LAST_RESORT_STATE = {}
+LAST_RESORT_STATE.SCOOP = "The Last Resort"
+LAST_RESORT_STATE.FINISH_FLAG = 839
+LAST_RESORT_STATE.CUTSCENE_FLAG = 298          -- EV_EVENT37_A1, the exit cutscene
+LAST_RESORT_STATE.TRUCK_FLAGS = { 2066, 2067, 2068, 2069, 2070 }
+LAST_RESORT_STATE.SCENE = "s700"               -- Leisure Park
+LAST_RESORT_STATE.WAIT_SECONDS = 5.0
+LAST_RESORT_STATE.ready_since = nil
+LAST_RESORT_STATE.next_check = 0
 
 local function last_resort_fallback()
     local now = os.clock()
-    if now < last_resort_next_check then return end
-    last_resort_next_check = now + 0.5
+    if now < LAST_RESORT_STATE.next_check then return end
+    LAST_RESORT_STATE.next_check = now + 0.5
 
     local ready = scoop_sanity_enabled
         and State.is_activated()
         and not State.is_endgame_reached()
-        and received_scoops[LAST_RESORT] and not completed_scoops[LAST_RESORT]
+        and received_scoops[LAST_RESORT_STATE.SCOOP] and not completed_scoops[LAST_RESORT_STATE.SCOOP]
         and not currently_unlocking
         and world_stable()
         and (not ScoopFinish.is_enabled() or SCOOP_FINISH.loop_running(now))
     if ready then
         local scene = get_current_scene()
-        ready = scene ~= nil and scene:find(LAST_RESORT_SCENE) ~= nil
-            and raw_check_flag(LAST_RESORT_CUTSCENE_FLAG) == true
-            and raw_check_flag(LAST_RESORT_FINISH_FLAG) == false
+        ready = scene ~= nil and scene:find(LAST_RESORT_STATE.SCENE) ~= nil
+            and raw_check_flag(LAST_RESORT_STATE.CUTSCENE_FLAG) == true
+            and raw_check_flag(LAST_RESORT_STATE.FINISH_FLAG) == false
     end
     if ready then
-        for _, fid in ipairs(LAST_RESORT_TRUCK_FLAGS) do
+        for _, fid in ipairs(LAST_RESORT_STATE.TRUCK_FLAGS) do
             if raw_check_flag(fid) ~= true then ready = false break end
         end
     end
     if not ready then
-        last_resort_ready_since = nil
+        LAST_RESORT_STATE.ready_since = nil
         return
     end
 
     -- A dwell, so the game's own 839 always gets the first chance.
-    last_resort_ready_since = last_resort_ready_since or now
-    if now - last_resort_ready_since < LAST_RESORT_WAIT_SECONDS then return end
-    last_resort_ready_since = nil
+    LAST_RESORT_STATE.ready_since = LAST_RESORT_STATE.ready_since or now
+    if now - LAST_RESORT_STATE.ready_since < LAST_RESORT_STATE.WAIT_SECONDS then return end
+    LAST_RESORT_STATE.ready_since = nil
     M.log(string.format(
         "'%s': all five bombs in and the exit cutscene played, but flag %d never"
-        .. " went on -- finishing the case", LAST_RESORT, LAST_RESORT_FINISH_FLAG))
-    local row = ScoopFinish.row_of(LAST_RESORT_FINISH_FLAG)
+        .. " went on -- finishing the case", LAST_RESORT_STATE.SCOOP, LAST_RESORT_STATE.FINISH_FLAG))
+    local row = ScoopFinish.row_of(LAST_RESORT_STATE.FINISH_FLAG)
     if ScoopFinish.is_enabled() and row and SCOOP_FINISH.finish(row.scq, true) then
         return
     end
-    raw_set_flag_on(LAST_RESORT_FINISH_FLAG)
+    raw_set_flag_on(LAST_RESORT_STATE.FINISH_FLAG)
 end
 
 -- A late finish does not take away a body the area has already placed again.
@@ -3927,13 +3937,13 @@ local function restore_overtime_story()
     for flag_id, row in pairs(COMPLETION_FLAGS) do
         if finished_main(row.scoop) then wanted[flag_id] = true end
     end
-    if raw_check_flag(HIDEOUT_DONE_FLAG) == true then
-        for _, fid in ipairs(OVERTIME_HIDEOUT_FLAGS) do wanted[fid] = true end
+    if raw_check_flag(OVERTIME.HIDEOUT_DONE_FLAG) == true then
+        for _, fid in ipairs(OVERTIME.HIDEOUT_FLAGS) do wanted[fid] = true end
     end
-    wanted[OVERTIME_EP_DOOR_FLAG] = true
+    wanted[OVERTIME.EP_DOOR_FLAG] = true
     local want = {}
     for fid in pairs(wanted) do
-        if not OVERTIME_LEAVE_OFF[fid] then want[#want + 1] = fid end
+        if not OVERTIME.LEAVE_OFF[fid] then want[#want + 1] = fid end
     end
     table.sort(want)
 
@@ -3968,16 +3978,16 @@ function M.on_frame()
     -- nor sent. Seeing one before the restore has run is what marks an
     -- Overtime started from the title menu; a Day 3 ending writes none.
     -- 312 unreadable (a load) holds the queue for a later frame.
-    local ot_now = raw_check_flag(OVERTIME_FLAG)
+    local ot_now = raw_check_flag(OVERTIME.FLAG)
     if ot_now ~= nil and (#pending_completions > 0 or #pending_checks > 0
             or main_finishes_seen > 0 or #pending_triggers > 0) then
         local function is_main(name)
             local data = name and SCOOP_DATA[name]
             return data and data.category == "Main"
         end
-        if ot_now and main_finishes_seen > 0 and not overtime_story_restored
-                and not overtime_from_title then
-            overtime_from_title = true
+        if ot_now and main_finishes_seen > 0 and not OVERTIME.story_restored
+                and not OVERTIME.from_title then
+            OVERTIME.from_title = true
             M.log("Overtime started from the title menu -- its finished mains"
                 .. " are the game's own; no checks, no story flag restore")
         end
@@ -4004,11 +4014,11 @@ function M.on_frame()
         -- rows with no scoop (Backup for Brad's 270, Ending A's 312, Memories,
         -- Greg's passage), and those checks went out unearned.
         for _, c in ipairs(checks) do
-            if overtime_from_title
+            if OVERTIME.from_title
                     or (ot_now and is_main(c[3] or COMPLETION_EVENT_TO_SCOOP[c[1]])) then
                 dropped = dropped + 1
-            elseif on_completion_detected_callback then
-                pcall(on_completion_detected_callback, c[1], c[2], c[3])
+            elseif CALLBACKS.on_completion_detected then
+                pcall(CALLBACKS.on_completion_detected, c[1], c[2], c[3])
             end
         end
         for _, scoop in ipairs(batch) do
@@ -4029,39 +4039,39 @@ function M.on_frame()
 
     -- Overtime first, so nothing below writes a flag in the frame it begins.
     if Shared.is_in_game() then
-        local ot = raw_check_flag(OVERTIME_FLAG)
+        local ot = raw_check_flag(OVERTIME.FLAG)
         if ot == true then
-            overtime_off_since = nil
+            OVERTIME.off_since = nil
             if not State.is_endgame_reached() then
                 State.set_endgame_reached(true)
                 M.log("Overtime detected (flag 312 on) -- the mod stops writing story flags")
                 save_state()
             end
-            if not overtime_story_restored then
-                overtime_story_restored = true
+            if not OVERTIME.story_restored then
+                OVERTIME.story_restored = true
                 -- The restore puts back what DRAP's 72 hours switched off.
                 -- A title-menu Overtime had no 72 hours: the game set its
                 -- story the vanilla way, and the restore's start/success
                 -- markers on top of that crashed SCQManager.checkQueStart.
-                if overtime_from_title then
+                if OVERTIME.from_title then
                     M.log("Overtime from the title menu: story flag restore skipped")
                 else
                     restore_overtime_story()
                 end
             end
         elseif ot == false and State.is_endgame_reached() then
-            overtime_off_since = overtime_off_since or os.clock()
-            if os.clock() - overtime_off_since >= OVERTIME_OFF_CONFIRM_SECONDS then
-                overtime_off_since = nil
-                overtime_story_restored = false
-                overtime_from_title = false
+            OVERTIME.off_since = OVERTIME.off_since or os.clock()
+            if os.clock() - OVERTIME.off_since >= OVERTIME.OFF_CONFIRM_SECONDS then
+                OVERTIME.off_since = nil
+                OVERTIME.story_restored = false
+                OVERTIME.from_title = false
                 State.set_endgame_reached(false)
                 M.log("Flag 312 off in a loaded save -- back in the 72 hours, enforcement resumes")
                 save_state()
             end
         end
     else
-        overtime_off_since = nil
+        OVERTIME.off_since = nil
     end
 
     -- World-stability tracking + parked unlock/reapply draining.
@@ -4134,7 +4144,7 @@ function M.on_frame()
         if State.is_time_frozen() then
             State.set_time_frozen(false)
             M.log("Overtime: ScoopSanity time freeze released")
-            if on_time_unfreeze_callback then pcall(on_time_unfreeze_callback) end
+            if CALLBACKS.on_time_unfreeze then pcall(CALLBACKS.on_time_unfreeze) end
             save_state()
         end
     elseif in_game and scoop_sanity_enabled and efm_mgr:get() then
@@ -4148,12 +4158,12 @@ function M.on_frame()
             State.set_time_frozen(true)
             M.log(string.format("ScoopSanity: time freeze applied (past_stairs=%s, jessie=%s)",
                 tostring(past_stairs), tostring(jessie_on)))
-            if on_time_freeze_callback then pcall(on_time_freeze_callback) end
+            if CALLBACKS.on_time_freeze then pcall(CALLBACKS.on_time_freeze) end
             save_state()
         elseif past_stairs == false and jessie_on == false and State.is_time_frozen() then
             State.set_time_frozen(false)
             M.log("ScoopSanity: pre-stairs -- clearing time freeze")
-            if on_time_unfreeze_callback then pcall(on_time_unfreeze_callback) end
+            if CALLBACKS.on_time_unfreeze then pcall(CALLBACKS.on_time_unfreeze) end
         end
     end
 
@@ -4202,7 +4212,7 @@ function M.on_frame()
             -- enable it at the right moment for the completion cutscene.
         else
             professor_276_disabled = false  -- reset for next activation
-            if get_current_area_index() == PARADISE_PLAZA_AREA_INDEX then
+            if get_current_area_index() == AREA.PARADISE_PLAZA then
                 if not raw_check_flag(276) then
                     currently_unlocking = true
                     raw_set_flag_on(276)
@@ -4372,13 +4382,13 @@ end
 ---   drap_ep_flow_hold(true)   restore
 ---   drap_ep_flow_hold()       report
 _G.drap_ep_flow_hold = function(on)
-    if on ~= nil then ep_flow_hold_enabled = (on == true) end
+    if on ~= nil then EP_FLOW.hold_enabled = (on == true) end
     local mgr = flow_manager()
     local cur = mgr and tonumber(Shared.safe(function()
         return mgr:call("getGameFlow")
     end))
     M.log(string.format("EP flow hold: %s | current game flow = %s",
-        ep_flow_hold_enabled and "ON (raising to 150)" or "SUSPENDED",
+        EP_FLOW.hold_enabled and "ON (raising to 150)" or "SUSPENDED",
         tostring(cur)))
 end
 
@@ -4405,7 +4415,7 @@ _G.scoop_status = function()
         tostring(State.is_activated()), tostring(State.is_time_frozen()), tostring(State.is_scoop_order_set())))
     print(string.format("Save: %s", tostring(save_filename or "none")))
     print(string.format("Overtime: %s | flag %d = %s",
-        tostring(State.is_endgame_reached()), OVERTIME_FLAG, tostring(raw_check_flag(OVERTIME_FLAG))))
+        tostring(State.is_endgame_reached()), OVERTIME.FLAG, tostring(raw_check_flag(OVERTIME.FLAG))))
     for _, s in ipairs(M.get_all_status()) do
         local m = (s.received and "R" or ".") .. (s.flags_active and "A" or ".") .. (s.completed and "C" or ".")
         print(string.format("[%s] %s (%s)", m, s.name, s.category or "?"))
