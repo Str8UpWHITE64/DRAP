@@ -382,6 +382,17 @@ end
 
 function M.is_enabled() return enabled end
 
+--- Another slot or seed: a push held or queued for the last one must not play
+--- or go out in the new one. The enabled flag and the hook are not touched.
+function M.reset_world()
+    pending = {}
+    held = {}
+    next_release = 0
+    send_ready_at = 0
+    last_reaction_seen = nil
+    applying_received = false
+end
+
 function M.on_frame()
     if not enabled and not watching then return end
     if not M:should_run() then return end

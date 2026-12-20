@@ -269,6 +269,20 @@ end
 
 function M.is_enabled() return enabled end
 
+--- Another slot or seed: what the last one left half-counted must not be sent
+--- as the new one's damage. The enabled flag and the hook are not touched;
+--- set_enabled follows from the new slot's data.
+function M.reset_world()
+    hit_fired = false
+    last_hp = nil
+    damage_carry = 0
+    mute_until = 0
+    unshared_hp = 0
+    unshared_at = 0
+    watch_hits = {}
+    applying_received = false
+end
+
 --- Do not send damage for the next `seconds`. Called as a TrapLink damage
 --- trap fires.
 function M.mute(seconds)

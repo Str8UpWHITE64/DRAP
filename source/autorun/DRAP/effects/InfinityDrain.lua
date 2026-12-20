@@ -269,6 +269,17 @@ end
 
 function M.is_enabled() return enabled or forced end
 
+--- Another slot or seed: the last one's partial drain, bar tally, grace and
+--- sample clock belong to it. setup() follows with the new slot's rate.
+function M.reset_world()
+    carry = 0
+    drained_for_link = 0
+    grace_until = 0
+    last_sample = nil
+    last_clock = nil
+    was_live = false
+end
+
 --- Hold the drain off for `seconds` (the 1 HP Trap: the next tick would kill).
 --- Resets the partial HP owed, and the second after the grace is skipped like
 --- after any other guard.
