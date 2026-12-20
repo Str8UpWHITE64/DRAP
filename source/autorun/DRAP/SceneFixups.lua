@@ -19,8 +19,26 @@ M.log = log
 
 local hook_installed = false
 local frame_cb_installed = false
-local pending = {}        -- { [scene_name] = fixup_fn }
-local frames_waited = {}  -- { [scene_name] = count }
+-- { [key] = { fn, scene, epoch, frames, arrived } }. An entry belongs to the
+-- scene and the load that queued it, and is dropped the moment either changes.
+local pending = {}
+local load_signals = 0    -- bumped by the native hook, read on the frame
+local seen_signals = 0
+local load_epoch = 0      -- one per map load seen on the frame
+
+local function current_scene()
+    local am = sdk.get_managed_singleton("app.solid.gamemastering.AreaManager")
+    if not am then return nil end
+    local path
+    pcall(function() path = am:get_field("CurrentLevelPath") end)
+    path = tostring(path or "")
+    if path == "" then return nil end
+    return path
+end
+
+local function queue_fixup(key, scene, fn)
+    pending[key] = { fn = fn, scene = scene, epoch = load_epoch, frames = 0 }
+end
 
 -- Forward reference; set after the require chain runs.
 local function get_scoop_unlocker()
@@ -85,8 +103,18 @@ end
 -- s136 (Security Room): disable the south-door barricade and, if the player
 -- arrived via an EP->s136 redirect with an escorted NPC, patch
 -- AreaManager.mAreaIndex/mOldAreaIndex so the rescue cutscene fires.
+-- The arrival patch is applied once per load; only the door is retried.
 -- See scene_fixups.md.
-local function fixup_s136()
+-- Escorted NPC count, or nil when it cannot be read (not the same as 0).
+local function read_escort_count()
+    local mgr = sdk.get_managed_singleton("app.solid.gamemastering.NpcManager")
+    if not mgr then return nil end
+    local n
+    pcall(function() n = tonumber(mgr:call("getEscortNpcNum", 0)) end)
+    return n
+end
+
+local function fixup_s136(entry)
     local su = get_scoop_unlocker()
     if not su or not su.is_ap_activated or not su.is_ap_activated() then
         return true   -- precondition not met -- bail
@@ -97,21 +125,43 @@ local function fixup_s136()
 
     -- If escorted, patch area indices so the rescue cutscene's s231->s136
     -- check matches our redirected entries.
-    if get_escort_count() > 0 then
-        local mai, moai
-        pcall(function() mai = am:get_field("mAreaIndex") end)
-        pcall(function() moai = am:get_field("mOldAreaIndex") end)
-        mai = tonumber(mai) or 0
-        moai = tonumber(moai) or 0
-        log(string.format("s136 entry with escort: mAreaIndex=%d mOldAreaIndex=%d",
-            mai, moai))
-        pcall(function() am:set_field("mAreaIndex", AREA_S136) end)
-        pcall(function() am:set_field("mOldAreaIndex", AREA_S231) end)
-        log(string.format("s136: patched mAreaIndex->%d mOldAreaIndex->%d",
-            AREA_S136, AREA_S231))
+    -- Once per load, but only after a successful escort read: an unavailable
+    -- NpcManager is not "no escort", so the arrival is tried again on the next
+    -- frame, independently of the door.
+    -- Each protected write is tracked on its own and only a failed one is
+    -- retried; the arrival is done when the read worked and both writes held.
+    if not entry.arrived then
+        if entry.escort == nil then
+            entry.escort = read_escort_count()
+            if entry.escort ~= nil and entry.escort > 0 then
+                local mai, moai
+                pcall(function() mai = am:get_field("mAreaIndex") end)
+                pcall(function() moai = am:get_field("mOldAreaIndex") end)
+                log(string.format("s136 entry with escort: mAreaIndex=%d mOldAreaIndex=%d",
+                    tonumber(mai) or 0, tonumber(moai) or 0))
+            end
+        end
+        if entry.escort ~= nil then
+            if entry.escort > 0 then
+                if not entry.set_area then
+                    entry.set_area = pcall(function() am:set_field("mAreaIndex", AREA_S136) end)
+                end
+                if not entry.set_old then
+                    entry.set_old = pcall(function() am:set_field("mOldAreaIndex", AREA_S231) end)
+                end
+                if entry.set_area and entry.set_old then
+                    entry.arrived = true
+                    log(string.format("s136: patched mAreaIndex->%d mOldAreaIndex->%d",
+                        AREA_S136, AREA_S231))
+                end
+            else
+                entry.arrived = true
+            end
+        end
     end
 
-    return hide_sr_door()
+    local door = hide_sr_door()
+    return door and entry.arrived == true
 end
 
 -- Door-only re-run after a Security Room cutscene. A cutscene in the room
@@ -244,11 +294,7 @@ end
 -- NOT add `local` here, that would shadow the forward decl and leave
 -- fixup_s136's reference resolving to nil.
 function get_escort_count()
-    local mgr = sdk.get_managed_singleton("app.solid.gamemastering.NpcManager")
-    if not mgr then return 0 end
-    local n = 0
-    pcall(function() n = tonumber(mgr:call("getEscortNpcNum", 0)) or 0 end)
-    return n
+    return read_escort_count() or 0
 end
 
 -- Transporting Isabela: send the player to the Rooftop, not the Security Room.
@@ -709,22 +755,11 @@ local function install_load_hook()
     local m = td:get_method("onLoadMapEvent")
     if not m then log("onLoadMapEvent method missing"); return false end
 
+    -- Native hook: no managed calls here. It only counts the load; the frame
+    -- reads CurrentLevelPath and queues the fixup.
     sdk.hook(m,
         function(args)
-            local scene
-            pcall(function()
-                local arg = sdk.to_managed_object(args[3])
-                if arg then
-                    local atd = arg:get_type_definition()
-                    if atd and atd:get_full_name() == "System.String" then
-                        scene = arg:call("ToString")
-                    end
-                end
-            end)
-            if scene and FIXUPS[scene] then
-                pending[scene] = FIXUPS[scene]
-                frames_waited[scene] = 0
-            end
+            load_signals = load_signals + 1
         end,
         function(retval) return retval end)
 
@@ -848,32 +883,80 @@ local function watch_sr_door()
         pcall(function() path = am:get_field("CurrentLevelPath") end)
         if tostring(path or "") == "SCN_s136" then
             log("s136: control back in the Security Room -- checking the Entrance Plaza door")
-            pending[SR_DOOR_PENDING] = refix_s136_door
-            frames_waited[SR_DOOR_PENDING] = 0
+            queue_fixup(SR_DOOR_PENDING, "SCN_s136", refix_s136_door)
         end
     end
     sr_was_ready = ready
 end
 
+-- CurrentLevelPath can still name the old scene on the frame after the hook
+-- fires. A counted load therefore waits for the path to move off the scene it
+-- left, then queues that scene's fixup. A load back into the same scene never
+-- moves it, so once the load has visibly settled (control was lost, then
+-- came back) the path is taken as it stands. If it moves after that, the
+-- destination is still picked up.
+local last_path = nil
+local awaiting = nil   -- { prev = scene left, saw_unready, fallback }
+
+-- Lost readiness is recorded every frame, even while the scene is unknown.
+local function note_readiness(aw)
+    local pr = package.loaded["DRAP/PlayerReady"]
+    if not (pr and pr.ready) then return false end
+    local ok, r = pcall(pr.ready, 0.5)
+    if not (ok and r == true) then
+        aw.saw_unready = true
+        return false
+    end
+    return true
+end
+
+-- A map load the hook counted: start a new epoch, drop whatever the last load
+-- left waiting, and queue the fixup for the scene that is now current.
+local function take_load_signals(here)
+    if load_signals ~= seen_signals then
+        seen_signals = load_signals
+        load_epoch = load_epoch + 1
+        for key in pairs(pending) do pending[key] = nil end
+        awaiting = { prev = last_path }
+    end
+    if here then last_path = here end
+    if not awaiting then return end
+    local aw = awaiting
+    local ready = note_readiness(aw)
+    if not here then return end
+    if here ~= aw.prev then
+        awaiting = nil
+        if FIXUPS[here] then queue_fixup(here, here, FIXUPS[here]) end
+    elseif not aw.fallback and ready and aw.saw_unready then
+        aw.fallback = true
+        if FIXUPS[here] then queue_fixup(here, here, FIXUPS[here]) end
+    end
+end
+
 local function install_frame_cb()
     if frame_cb_installed then return end
     re.on_frame(function()
+        take_load_signals(current_scene())
         check_ap_state_transition()
         show_hideout_exit_toast()
         watch_sr_door()
         watch_hideout_np_door()
         if next(pending) == nil then return end
-        for scene, fn in pairs(pending) do
-            frames_waited[scene] = (frames_waited[scene] or 0) + 1
-            local ok, done = pcall(fn)
-            if ok and done then
-                pending[scene] = nil
-                frames_waited[scene] = nil
-            elseif frames_waited[scene] > MAX_FRAMES then
-                log(string.format("Gave up on %s fixup after %d frames", scene, MAX_FRAMES))
-                _dump_omlist_for_diagnosis(scene)
-                pending[scene] = nil
-                frames_waited[scene] = nil
+        local here = current_scene()
+        for key, entry in pairs(pending) do
+            if entry.epoch ~= load_epoch or (here and here ~= entry.scene) then
+                log(string.format("Dropped %s fixup: the scene changed", key))
+                pending[key] = nil
+            elseif here then
+                entry.frames = entry.frames + 1
+                local ok, done = pcall(entry.fn, entry)
+                if ok and done then
+                    pending[key] = nil
+                elseif entry.frames > MAX_FRAMES then
+                    log(string.format("Gave up on %s fixup after %d frames", key, MAX_FRAMES))
+                    _dump_omlist_for_diagnosis(entry.scene)
+                    pending[key] = nil
+                end
             end
         end
     end)
@@ -935,14 +1018,9 @@ _G.drap_hideout_exit = function(on)
 end
 
 function M.apply_for_current_scene()
-    local am = sdk.get_managed_singleton("app.solid.gamemastering.AreaManager")
-    if not am then return end
-    local cur
-    pcall(function() cur = am:get_field("CurrentLevelPath") end)
-    cur = tostring(cur or "")
+    local cur = current_scene() or ""
     if cur ~= "" and FIXUPS[cur] then
-        pending[cur] = FIXUPS[cur]
-        frames_waited[cur] = 0
+        queue_fixup(cur, cur, FIXUPS[cur])
         log("Queued fixup for current scene: " .. cur)
     end
 end
