@@ -24,6 +24,14 @@ local ledger_slot = nil
 local ledger_seed = nil
 local sync_needed = false
 local last_sync_try = 0.0
+-- Names the seed's data package does not know, whatever alias is tried. They
+-- are logged once and skipped; a name that cannot resolve must not keep the
+-- sync loop spinning. Cleared when a new data package arrives or a sync is
+-- armed on connect.
+local UNRESOLVABLE = {}
+local MISS_SINCE = {}           -- name -> when the sync first failed to resolve it
+local SENT_THIS_ARM = {}        -- names already sent since the sync was armed
+local SYNC_GIVE_UP_S = 30.0     -- how long one name may stay unresolved
 local last_ack_pull = 0.0
 local pending_acks = {}   -- server-checked ids that arrived pre-init
 -- The ledger against the server's unchecked list, once per load: nil = not
@@ -73,9 +81,19 @@ AP_REF.on_data_package_changed = function(data_package)
     M.log("Data package loaded: items=" .. tostring(item_count) .. " locations=" .. tostring(loc_count))
 
     data_package_ready = true
+    -- New data to resolve against: give skipped and waiting names a fresh
+    -- window, and re-arm the sync if any of them are still unsent.
+    if next(UNRESOLVABLE) ~= nil or next(MISS_SINCE) ~= nil then sync_needed = true end
+    UNRESOLVABLE = {}
+    MISS_SINCE = {}
 end
 
-function M.get_item_id(name) return AP_ITEMS_BY_NAME[name] end
+function M.get_item_id(name)
+    local id = AP_ITEMS_BY_NAME[name]
+    local old = id == nil and Aliases.old_item_name(name)
+    if old then id = AP_ITEMS_BY_NAME[old] end
+    return id
+end
 function M.get_location_id(name)
     local id = AP_LOCATIONS_BY_NAME[name]
     local old = id == nil and Aliases.old_name(name)
@@ -622,8 +640,12 @@ function M.check(loc_name)
 
     local loc_id = resolve_location_id(loc_name)
     if not loc_id then
-        M.log.warn("Could not resolve location: " .. tostring(loc_name) .. " (sync will retry)")
-        sync_needed = true
+        -- Said once per name. The sync loop retries while the data package
+        -- may still be loading and then gives up on the name.
+        if not UNRESOLVABLE[loc_name] then
+            M.log.warn("Could not resolve location: " .. tostring(loc_name) .. " (sync will retry)")
+            sync_needed = true
+        end
         return false
     end
 
@@ -853,6 +875,9 @@ end
 -- dedups). Names that can't resolve yet (data package still loading) keep
 -- the machine armed and it retries every ~2s.
 function M.arm_sync()
+    UNRESOLVABLE = {}
+    MISS_SINCE = {}
+    SENT_THIS_ARM = {}
     sync_needed = true
 end
 
@@ -997,29 +1022,49 @@ local function try_sync()
         return
     end
 
-    local ids, unresolved = {}, 0
+    -- Each name has its own retry window, so a late one is not skipped
+    -- because the rest resolved. Names already sent since the sync was armed
+    -- are left alone while a late name waits.
+    local ids, id_names, waiting, skipped = {}, {}, 0, 0
+    local now = os.clock()
     for _, name in ipairs(unacked) do
-        local id = resolve_location_id(name)
-        if id then
-            table.insert(ids, tonumber(id) or id)
-        else
-            unresolved = unresolved + 1
+        if UNRESOLVABLE[name] then
+            skipped = skipped + 1
+        elseif not SENT_THIS_ARM[name] then
+            local id = resolve_location_id(name)
+            if id then
+                table.insert(ids, tonumber(id) or id)
+                table.insert(id_names, name)
+            else
+                local first = MISS_SINCE[name] or now
+                MISS_SINCE[name] = first
+                if now - first >= SYNC_GIVE_UP_S then
+                    UNRESOLVABLE[name] = true
+                    skipped = skipped + 1
+                    sync_diag("sync: '" .. tostring(name) .. "' is not in this seed's data package; skipping it")
+                else
+                    waiting = waiting + 1
+                end
+            end
         end
     end
 
-    -- Nothing resolves -> the data package almost certainly isn't loaded
-    -- yet; stay armed and retry.
-    if #ids == 0 then return end
-
-    local ok = pcall(AP_REF.APClient.LocationChecks, AP_REF.APClient, ids)
-    if ok then
-        sync_diag(string.format("sync: sent %d location check(s) in one batch%s",
-            #ids, unresolved > 0
-                and string.format(" (%d name(s) not in this seed's data package)", unresolved)
-                or ""))
-        sync_needed = false
-        -- Server answers with a RoomUpdate; the location_checked push acks it.
+    local failed = false
+    if #ids > 0 then
+        local ok = pcall(AP_REF.APClient.LocationChecks, AP_REF.APClient, ids)
+        if ok then
+            for _, name in ipairs(id_names) do SENT_THIS_ARM[name] = true end
+            sync_diag(string.format("sync: sent %d location check(s) in one batch%s",
+                #ids, (waiting + skipped) > 0
+                    and string.format(" (%d name(s) not resolved yet or not in this seed's data package)", waiting + skipped)
+                    or ""))
+            -- Server answers with a RoomUpdate; the location_checked push acks it.
+        else
+            failed = true
+        end
     end
+    -- Stay armed only for names still inside their window, or a failed send.
+    sync_needed = waiting > 0 or failed
 end
 
 -- The server's unchecked location ids, from the binding's missing_locations
@@ -1386,6 +1431,12 @@ function M.load_received_items()
     RECEIVED_ITEMS_BY_NAME = {}
     for _, entry in ipairs(RECEIVED_ITEMS) do
         local n = entry and entry.item_name
+        -- Items stored under an old name carry over to the current one.
+        if n and n ~= "" and Aliases.ITEM_NEW[n] then
+            n = Aliases.ITEM_NEW[n]
+            entry.item_name = n
+            entry.game_item_no = entry.game_item_no or ITEM_NAME_TO_GAME_NO[n]
+        end
         if n and n ~= "" then
             RECEIVED_ITEMS_BY_NAME[n] = (RECEIVED_ITEMS_BY_NAME[n] or 0) + 1
         end
@@ -1488,7 +1539,8 @@ local function handle_net_item(net_item, is_replay)
     local sender_name_raw = AP_REF.APClient:get_player_alias(sender)
 
     -- Clean strings from AP client to remove any binary garbage
-    local item_name = Shared.clean_string(item_name_raw)
+    -- A seed made before an item was renamed sends the old name.
+    local item_name = Aliases.current_item_name(Shared.clean_string(item_name_raw))
     local sender_name = Shared.clean_string(sender_name_raw)
 
     if KILL_FILLER[item_name] then
@@ -1604,6 +1656,10 @@ AP_REF.on_print_json = function(msg, extra)
         return
     end
     local item_name = Shared.clean_string(item_name_raw)
+    -- Only this game's own items carry the renamed names.
+    if recv_game == AP_REF.APGameName then
+        item_name = Aliases.current_item_name(item_name)
+    end
     local sender_name = Shared.clean_string(AP_REF.APClient:get_player_alias(sender_slot))
     local recv_name = Shared.clean_string(AP_REF.APClient:get_player_alias(receiver_slot))
 

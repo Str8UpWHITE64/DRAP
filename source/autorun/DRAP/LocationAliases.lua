@@ -81,10 +81,61 @@ M.OLD = {
     ["PP Photo XVIII - Photograph 180 PP Stickers"] = "Photograph 180 PP Stickers",
     ["PP Photo XIX - Photograph 190 PP Stickers"] = "Photograph 190 PP Stickers",
     ["Pied Piper - Get 47 survivors to join"] = "Get 47 survivors to join",
+    ["Open Gate 1 in the Clock Tower Tunnel"] = "Open Gate 1",
+    ["Open Gate 2 in the Clock Tower Tunnel"] = "Open Gate 2",
+    ["Pick up Book [Fashion Magazine]"] = "Pick up Book [Fashion]",
+    ["Pick up Book [Gunslinger]"] = "Pick up Book [Firearms]",
+    ["Pick up Book [DIY Fireworks]"] = "Pick up Book [Firework]",
+    ["Pick up Book [Photo Op]"] = "Pick up Book [Focus]",
+    ["Pick up Book [Hypnotism Tips]"] = "Pick up Book [Hypnosis]",
+    ["Pick up Book [Martial Master]"] = "Pick up Book [Martial Arts]",
+    ["Pick up Book [Pitcher Almanac]"] = "Pick up Book [Monster Pitcher]",
+    ["Pick up Book [Recycling]"] = "Pick up Book [Recycle]",
+    ["Pick up Book [Toy Modding]"] = "Pick up Book [Toy]",
+    ["Pick up Fire Axe"] = "Pick up Fire Ax",
+    ["Pick up Heavy Machine Gun"] = "Pick up Heavy Machinegun",
+    ["Pick up Juice [Fleetfoot]"] = "Pick up Juice [Quickstep]",
+    ["Pick up Machine Gun"] = "Pick up Machinegun",
+    ["Pick up Pick Axe"] = "Pick up Pickaxe",
 }
 
 M.NEW = {}
 for new_name, old_name in pairs(M.OLD) do M.NEW[old_name] = new_name end
+
+-- Item names that changed, new name -> the name a seed generated before the
+-- change uses for the same ID. Items arrive by name from the server, so an
+-- older seed's items are renamed to the current name before they are handled
+-- or stored.
+M.ITEM_OLD = {
+    ["Book [Fashion Magazine]"] = "Book [Fashion]",
+    ["Book [Gunslinger]"] = "Book [Firearms]",
+    ["Book [DIY Fireworks]"] = "Book [Firework]",
+    ["Book [Blender Manual]"] = "Book [Blender]",
+    ["Book [Photo Op]"] = "Book [Focus]",
+    ["Book [Hypnotism Tips]"] = "Book [Hypnosis]",
+    ["Book [Martial Master]"] = "Book [Martial Arts]",
+    ["Book [Pitcher Almanac]"] = "Book [Monster Pitcher]",
+    ["Book [Recycling]"] = "Book [Recycle]",
+    ["Book [Toy Modding]"] = "Book [Toy]",
+    ["Fire Axe"] = "Fire Ax",
+    ["Heavy Machine Gun"] = "Heavy Machinegun",
+    ["Juice [Fleetfoot]"] = "Juice [Quickstep]",
+    ["Machine Gun"] = "Machinegun",
+    ["Pick Axe"] = "Pickaxe",
+}
+
+M.ITEM_NEW = {}
+for new_name, old_name in pairs(M.ITEM_OLD) do M.ITEM_NEW[old_name] = new_name end
+
+--- The current item name for a name an older seed uses; any other name as is.
+function M.current_item_name(name)
+    return M.ITEM_NEW[name] or name
+end
+
+--- The name an older seed uses for a current item name, or nil.
+function M.old_item_name(name)
+    return M.ITEM_OLD[name]
+end
 
 -- The two PP Collector checks swapped places in seeds made with Extra PP
 -- Stickers on. There the old mod sent "Photograph 100 PP Stickers" at 100
