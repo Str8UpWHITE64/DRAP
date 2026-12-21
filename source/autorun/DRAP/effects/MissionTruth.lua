@@ -1543,15 +1543,30 @@ local last_tick = 0
 -- box work runs at a time; a pass that comes in while one is running is dropped
 -- (the next frame does it).
 local busy = false
+local busy_since = 0
 local reentries = 0
+local BUSY_STALE = 5.0 -- seconds; a real pass takes milliseconds
 
+-- A pass that never returned (a native error the engine swallowed outside our
+-- pcall) would leave busy set for the whole session, with every later frame
+-- skipped. A pass held for longer than BUSY_STALE is taken as dead.
 local function run_once(fn, ...)
     if busy then
-        reentries = reentries + 1
-        if reentries == 1 then log("box update re-entered from inside a game call; skipped") end
-        return
+        local held = os.clock() - busy_since
+        if held <= BUSY_STALE then
+            reentries = reentries + 1
+            if reentries == 1 or reentries == 10 or reentries % 100 == 0 then
+                log(string.format("box update re-entered from inside a game call; skipped (%d so far)", reentries))
+            end
+            return
+        end
+        log(string.format("box update was held for %.0f s; cleared and running again", held))
+        busy = false
     end
     busy = true
+    -- A pass that died inside message.get left this set, and the display hook would stand aside for good.
+    in_own_get = false
+    busy_since = os.clock()
     local ok, err = pcall(fn, ...)
     busy = false
     if not ok then log("box update failed: " .. tostring(err)) end
