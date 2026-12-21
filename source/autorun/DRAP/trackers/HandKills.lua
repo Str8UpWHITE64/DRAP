@@ -6,10 +6,16 @@
 -- addZombieVehicleKillNum and no hand equivalent), and in play it stayed put
 -- through hand kills, an area change and a save. So this counts them itself:
 -- every addZombieKillNum call (once per zombie kill, see KillTracker.lua) is
--- credited when, at that moment, the player is on foot with nothing in hand.
+-- credited when, at that moment, the player is on foot and either has nothing
+-- in hand or the killing hit was a skill (Jump Kick, Double Lariat and the
+-- like count whatever is held).
 --
--- What the player holds and rides is read once a frame and cached, so the
--- hook itself only does Lua arithmetic. Credited kills go into the run
+-- What the player holds and rides, and which attack Equipment reports, is
+-- read once a frame and cached, so the hook itself only does Lua arithmetic.
+-- A skill value is latched for SKILL_LATCH_S so a kill that lands just after
+-- the move still sees it. The attack type values were taken from the game
+-- data (AttackDataManager.AttackR1Type); no real skill has been measured yet,
+-- so every kill not credited on a free hand logs the type it read. Credited kills go into the run
 -- ledger in batches, so the count is per seed and survives a relaunch.
 
 local Shared = require("DRAP/Shared")
@@ -26,6 +32,28 @@ local LOG_EVERY_S = 30
 -- A cached state older than this is not trusted (the frame loop stopped:
 -- a load, the title screen, no slot).
 local STALE_S = 1.0
+-- A skill reading stays good this long after Equipment last showed it.
+local SKILL_LATCH_S = 1.5
+-- Log lines for kills not credited on a free hand: queued from the hook,
+-- written on the frame, at most one a frame, and never more than this many
+-- in a session.
+local KILL_LOG_QUEUE = 8
+local KILL_LOG_MAX = 300
+
+-- AttackR1Type names that are unarmed moves. Item swings (KNIFE, GOLFCLUB,
+-- COMMON_SWING, ...) are deliberately not here.
+local SKILL_R1_NAMES = {
+    "PL_ATTACK_R1_JUMPKICK", "PL_ATTACK_R1_KNEEDROP", "PL_ATTACK_R1_DOUBLELARIAT",
+    "PL_ATTACK_R1_TACKLE", "PL_ATTACK_R1_WALLKICK", "PL_ATTACK_R1_LANDINGKICK",
+    "PL_ATTACK_R1_NECKCUTKICK", "PL_ATTACK_R1_JUMPAWAY", "PL_ATTACK_R1_KICK",
+    "PL_ATTACK_R1_PUNCH",
+}
+local R1_TYPE = "app.solid.AttackDataManager.AttackR1Type"
+local R1_FIELDS = {
+    "<CurrentAttackR1Type>k__BackingField",
+    "<ExecutingAttackR1Type>k__BackingField",
+    "<UpperBodyAttackR1Type>k__BackingField",
+}
 
 ------------------------------------------------------------
 -- State
@@ -34,8 +62,17 @@ local STALE_S = 1.0
 local psm_mgr = M:add_singleton("psm", "app.solid.PlayerStatusManager")
 local pm_mgr = M:add_singleton("pm", "app.solid.PlayerManager")
 
-local bare = nil            -- cached: on foot with a free hand
+local free_c = nil          -- cached: PlayerInventory.IsFreeHand
+local ride_c = nil          -- cached: PlayerManager.VehicleType
 local bare_at = nil         -- os.clock() of the cache
+local skill_until = 0       -- a skill attack type was read up to here
+local skill_name = nil      -- which one, for the log
+local r1_now = "?"          -- the attack types read this frame, for the log
+local r1_skill = nil        -- value -> true, built from the enum
+local r1_names = nil        -- value -> name
+local kill_log = {}         -- queued log lines
+local kill_logged = 0
+local kill_seq = 0          -- numbers the log lines: the logger folds identical neighbours into "repeated N times"
 local installed = false
 local install_tries = 0
 
@@ -50,21 +87,84 @@ local session = { counted = 0, skipped = 0 }
 -- Hands
 ------------------------------------------------------------
 
---- Whether a kill with these readings is a bare-hand kill. Pure Lua.
+--- Whether a kill with these readings counts as a by-hand kill. Pure Lua.
+--- On foot, and either nothing in hand or the killing hit was a skill.
 --- @param free_hand boolean|nil PlayerInventory.IsFreeHand
 --- @param ride number|nil PlayerManager.VehicleType (0 on foot)
-function M.counts(free_hand, ride)
-    return free_hand == true and tonumber(ride) == 0
+--- @param skill boolean|nil a skill attack type is latched
+function M.counts(free_hand, ride, skill)
+    if tonumber(ride) ~= 0 then return false end
+    return free_hand == true or skill == true
 end
 
-local function read_bare()
+--- Fold one frame's attack-type reading into the latch. Pure Lua.
+--- A skill type (re)starts it; an attack that is neither a skill nor NONE (an
+--- item swing) ends it; NONE leaves it to run out, so a kill just after the
+--- move still counts.
+--- @param until_t number current latch end
+--- @param is_skill boolean a skill type is showing now
+--- @param now number
+--- @param is_other boolean|nil a non-skill, non-NONE attack type is showing
+--- @return number new latch end
+function M.latch(until_t, is_skill, now, is_other)
+    if is_skill then return now + SKILL_LATCH_S end
+    if is_other then return 0 end
+    return until_t
+end
+
+--- Whether the latch still holds at `now`. Pure Lua.
+function M.latched(until_t, now)
+    return now < until_t
+end
+
+local function build_r1()
+    if r1_skill then return end
+    local td = sdk.find_type_definition(R1_TYPE)
+    if not td then return end
+    r1_skill, r1_names = {}, {}
+    local want = {}
+    for _, n in ipairs(SKILL_R1_NAMES) do want[n] = true end
+    for _, fd in ipairs(td:get_fields() or {}) do
+        if fd:is_static() then
+            local v = Shared.to_int(fd:get_data(nil))
+            if v then
+                local n = fd:get_name()
+                r1_names[v] = n:gsub("^PL_ATTACK_R1_", "")
+                if want[n] then r1_skill[v] = true end
+            end
+        end
+    end
+end
+
+--- Read the three attack types off the player's Equipment. Returns whether a
+--- skill type is showing, and a short text of what was read.
+local function read_attack()
+    build_r1()
+    if not r1_skill then return false, "?" end
+    local pm = pm_mgr:get()
+    local cond = pm and Shared.safe(function() return pm:get_field("_CurrentPlayerCondition") end)
+    local eq = cond and Shared.safe(function() return cond:call("get_Equipment") end)
+    if not eq then return false, "?" end
+    local hit, other, parts = nil, false, {}
+    for _, fname in ipairs(R1_FIELDS) do
+        local v = Shared.safe(function() return eq:get_field(fname) end)
+        v = Shared.to_int(v)
+        local nm = v and (r1_names[v] or tostring(v)) or "?"
+        parts[#parts + 1] = nm
+        if v and r1_skill[v] and not hit then hit = nm
+        elseif v and not r1_skill[v] and r1_names[v] ~= "NONE" then other = true end
+    end
+    return hit, table.concat(parts, "/"), other
+end
+
+local function read_hands()
     local psm = psm_mgr:get()
     local inv = psm and Shared.safe(function() return psm:get_field("PlayerInventory") end)
     local free = inv and Shared.safe(function() return inv:call("IsFreeHand") end)
     local pm = pm_mgr:get()
     local ride = pm and Shared.safe(function() return pm:get_field("<VehicleType>k__BackingField") end)
-    if free == nil or ride == nil then return nil end
-    return M.counts(free == true, Shared.to_int(ride))
+    if free == nil or ride == nil then return nil, nil end
+    return free == true, Shared.to_int(ride)
 end
 
 ------------------------------------------------------------
@@ -75,15 +175,26 @@ end
 --- @param now number os.clock()
 function M.on_kill(now)
     if seen_since == nil then seen_since = now end
-    local b = bare
-    if bare_at == nil or (now - bare_at) > STALE_S then b = nil end
-    if b == true then
+    local fresh = bare_at ~= nil and (now - bare_at) <= STALE_S
+    local free, ride = nil, nil
+    if fresh then free, ride = free_c, ride_c end
+    local skill = fresh and M.latched(skill_until, now)
+    local credit = fresh and M.counts(free, ride, skill)
+    if credit then
         pending = pending + 1
         session.counted = session.counted + 1
         seen.counted = seen.counted + 1
     else
         session.skipped = session.skipped + 1
         seen.skipped = seen.skipped + 1
+    end
+    -- Every kill not credited on a free hand alone is logged (from the frame).
+    if not (fresh and free == true and tonumber(ride) == 0) and #kill_log < KILL_LOG_QUEUE then
+        kill_seq = kill_seq + 1
+        kill_log[#kill_log + 1] = string.format("kill %s: attack type read %s%s, hand %s, ride %s (#%d)",
+            credit and "credited as a skill" or "not credited", r1_now,
+            skill and (" (skill " .. tostring(skill_name) .. " latched)") or "",
+            free == nil and "?" or (free and "free" or "busy"), tostring(ride), kill_seq)
     end
 end
 
@@ -152,8 +263,11 @@ function M.reset_world()
     session = { counted = 0, skipped = 0 }
     seen = { counted = 0, skipped = 0 }
     seen_since = nil
-    bare = nil
+    free_c, ride_c = nil, nil
     bare_at = nil
+    skill_until = 0
+    skill_name = nil
+    kill_log = {}
     last_save = 0
     last_log = 0
 end
@@ -181,8 +295,20 @@ end
 
 function M.on_frame()
     if not installed then install_hook() end
-    bare = read_bare()
+    free_c, ride_c = read_hands()
     bare_at = os.clock()
+    local hit, text, other = read_attack()
+    r1_now = text
+    skill_until = M.latch(skill_until, hit ~= nil and hit ~= false, bare_at, other == true)
+    if hit then skill_name = hit end
+    if #kill_log > 0 then
+        local line = table.remove(kill_log, 1)
+        if kill_logged < KILL_LOG_MAX then
+            kill_logged = kill_logged + 1
+            M.log(line)
+            if kill_logged == KILL_LOG_MAX then M.log("further per-kill attack lines are not logged") end
+        end
+    end
 
     if (seen.counted + seen.skipped) > 0 and (bare_at - last_log) >= LOG_EVERY_S then
         last_log = bare_at
@@ -206,7 +332,9 @@ end
 
 function M.status()
     return {
-        bare_now = bare,
+        bare_now = free_c ~= nil and M.counts(free_c, ride_c, false) or nil,
+        skill_latched = M.latched(skill_until, os.clock()),
+        attack_read = r1_now,
         total = M.total(),
         pending = pending,
         counted = session.counted,
