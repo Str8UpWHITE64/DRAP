@@ -1696,6 +1696,38 @@ local function find_existing_hit_data()
     return nil
 end
 
+-- areaJump only queues a jump while GameManager is in its main state with no
+-- back menu up (pause, map, status, a Case File or help page). Otherwise it
+-- returns without a word and nothing moves.
+local GAME_MAIN_STATE = 3        -- GameManager.mRno0
+local jump_state_unread_logged = false
+
+--- @return string|nil why the game would ignore an area jump now, or nil.
+--- A value that cannot be read does not count against the jump: one bad read
+--- must not shut off every warp, the way out for a stuck player included.
+function M.warp_blocked_by()
+    local gm = sdk.get_managed_singleton("app.solid.gamemastering.GameManager")
+    local function read(field)
+        return gm and tonumber(Shared.safe(function() return gm:get_field(field) end))
+    end
+    local menu, main = read("mBackMenuCurrentState"), read("mRno0")
+    if (menu == nil or main == nil) and not jump_state_unread_logged then
+        jump_state_unread_logged = true
+        M.log(string.format("warp check: could not read the game's state (back menu %s, state %s)"
+            .. " -- warping unchecked", tostring(menu), tostring(main)))
+    end
+    if menu and menu ~= 0 then return "a menu is open" end
+    if main and main ~= GAME_MAIN_STATE then return "the game is still loading" end
+    return nil
+end
+
+--- What to tell a player whose warp button was refused.
+function M.warp_advice(why)
+    if why == "a menu is open" then return "Close the menu and try again." end
+    if why == "the game is still loading" then return "The game is still loading. Try again in a moment." end
+    return nil
+end
+
 --- Borrows a HIT_DATA from the current area, points it wherever we like and
 --- calls areaJump on it -- the same path a real door takes, so everything that
 --- normally runs on a transition still runs.
@@ -1717,6 +1749,7 @@ end
 ---   { boss_ok = true } warps during a psychopath fight (test tooling);
 ---   { carry_escort = true } carries the party even with an escort loaded.
 ---   A loaded escort (Brad) leaves the party behind without being asked.
+--- @return boolean warped, string|nil why the game would have ignored it
 function M.warp_to(area_name, pos, angle, label, opts)
     if not ensure_area_jump_method() then return false end
     opts = opts or {}
@@ -1738,6 +1771,14 @@ function M.warp_to(area_name, pos, angle, label, opts)
         local Notify = package.loaded["DRAP/Notify"]
         if Notify and Notify.warn then pcall(Notify.warn, "No warping during a boss fight") end
         return false
+    end
+
+    -- Ahead of everything below that changes something: the followers'
+    -- records are rewritten before the jump itself.
+    local ignored = M.warp_blocked_by()
+    if ignored then
+        M.log("Cannot warp: " .. ignored)
+        return false, ignored
     end
 
     -- Bring the party. A warp skips the engine's door path, so
@@ -2109,6 +2150,8 @@ end
 -- REFramework UI
 ------------------------------------------------------------
 
+local warp_note, warp_note_at = nil, 0
+
 re.on_draw_ui(function()
     if imgui.tree_node("DRAP: DoorRandomizer") then
         imgui.text("Hook Installed: " .. tostring(hook_installed))
@@ -2118,7 +2161,12 @@ re.on_draw_ui(function()
         imgui.text("Redirects Applied: " .. tostring(redirect_count))
 
         if imgui.button("Warp to Security Room") then
-            M.warp_to_security_room()
+            local ok, why = M.warp_to_security_room()
+            warp_note = not ok and (M.warp_advice(why) or "Warp failed -- see the log") or nil
+            warp_note_at = os.clock()
+        end
+        if warp_note and os.clock() - warp_note_at < 5 then
+            imgui.text_colored(warp_note, 0xFF00A5FF)
         end
 
         imgui.tree_pop()

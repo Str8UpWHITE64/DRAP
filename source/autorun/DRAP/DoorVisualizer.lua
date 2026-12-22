@@ -1421,8 +1421,9 @@ local function draw_warp_picker(DoorRandomizer)
     end
 
     if imgui.button("Warp Here") and target then
-        local ok = M.warp_here(target)
+        local ok, why = M.warp_here(target)
         warp_status = ok and ("Warped to " .. target.label)
+                        or DoorRandomizer.warp_advice(why)
                         or "Warp failed -- see the log"
         warp_status_time = os.clock()
     end

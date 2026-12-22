@@ -19,6 +19,9 @@
 --     short of Ending S. Read straight from the game rather than from the
 --     Overtime state, so it holds even if that state is late or wrong;
 --   * PlayerReady says no (loading, door, cutscene, vehicle, settling);
+--   * the game would ignore the jump: a menu is open (pause, map, status, a
+--     Case File or help page) or it is still loading. PlayerReady does not
+--     look at either;
 --   * a psychopath fight is on (BossFight): a warp out of one can leave the
 --     boss despawned and the fight unwinnable;
 --   * Jessie has not been met, or the flag cannot be read -- before her the
@@ -138,6 +141,12 @@ local function escort_here()
     return false
 end
 
+--- Why the game would ignore an area jump right now, or nil.
+local function jump_ignored()
+    local DR = (_G.AP and _G.AP.DoorRandomizer) or package.loaded["DRAP/DoorRandomizer"]
+    return DR and DR.warp_blocked_by and DR.warp_blocked_by() or nil
+end
+
 local function isabela_in_party()
     local SF = (_G.AP and _G.AP.SceneFixups) or package.loaded["DRAP/SceneFixups"]
     if not (SF and SF.isabela_in_party) then return false end
@@ -159,6 +168,8 @@ function M.blocked_by()
     if not Shared.is_in_game() then return "not in game" end
     if ending_s_route() then return "on the way to Ending S (Clock Tower Tunnel)" end
     if not PlayerReady.ready() then return "player not ready (" .. tostring(PlayerReady.blocked_by()) .. ")" end
+    local ignored = jump_ignored()
+    if ignored then return ignored end
     local boss = BossFight.blocked_by()
     if boss then return boss end
     if not met_jessie() then return "Jessie not met yet" end
@@ -211,7 +222,9 @@ function M.fire()
 end
 
 function M.register()
-    TrapBank.register(NAME, { fire = M.fire })
+    -- A linked copy does not run out while the player sits in a menu.
+    TrapBank.register(NAME, { fire = M.fire,
+        paused = function() return jump_ignored() ~= nil end })
     ItemEffects.register(NAME, {
         on_replay = "skip",
         apply = function()

@@ -73,9 +73,11 @@ M.link_gate = nil
 ------------------------------------------------------------
 
 --- @param item_name string the AP item
---- @param opts table { fire = function() -> boolean, can_fire = function() -> boolean }
+--- @param opts table { fire = function() -> boolean, can_fire = function() -> boolean,
+---   paused = function() -> boolean }
 ---   fire returns false to decline THIS attempt (nothing is consumed, it is
 ---   retried later) -- e.g. no safe spawn target right now.
+---   While paused returns true a TrapLink copy of the item does not age.
 function M.register(item_name, opts)
     if type(item_name) ~= "string" or type(opts) ~= "table"
         or type(opts.fire) ~= "function" then
@@ -86,6 +88,7 @@ function M.register(item_name, opts)
     registry[item_name] = {
         fire = opts.fire,
         can_fire = opts.can_fire,
+        paused = opts.paused,
         label = opts.label or item_name,
     }
 end
@@ -166,6 +169,19 @@ function M.reset_links()
 end
 
 local function try_linked(now)
+    for _, e in ipairs(linked) do
+        local entry = registry[e.name]
+        if entry and entry.paused then
+            local ok, held = pcall(entry.paused)
+            -- Only the time spent held is given back; what it had aged stays.
+            if ok and held then
+                if e.held_at then e.at = e.at + (now - e.held_at) end
+                e.held_at = now
+            else
+                e.held_at = nil
+            end
+        end
+    end
     for i = #linked, 1, -1 do
         if now - linked[i].at > LINK_EXPIRY_SECONDS then
             M.log(string.format("linked %s from %s expired",
