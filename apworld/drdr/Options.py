@@ -897,15 +897,16 @@ class PpBonusLocations(DefaultOnToggle):
       * Spin N Display Racks (1 to 4, plus All Display Racks)      -- Entrance
       * Break Food Court Wall Plates (all 18, plus Destroy all of the wall
         plates in the Food Court)
-      * Microwave N Items (1 to 9, plus Microwave All Items)
+      * Use the Oven in each of 9 shops, plus Use All Ovens
       * Heat N Pans (1 to 5, plus Heat All Pans)
 
-    Logic gating: each check requires the relevant region. Microwave and
-    Heat locations require Food Court access (the most restrictive of the
-    regions those events occur in). The wall plates need access to a gun,
-    except in Spitter Only, where the spit reaches them. In Restricted Item
-    Mode, microwave checks additionally require Uncooked Pizza or Raw Meat,
-    and stove checks require Frying Pan.
+    Logic gating: each check requires the region it is in, so an oven or
+    stove needs its own shop's area. "Use All Ovens" and "Heat a pan on all
+    stoves" need every area that has one. The wall plates need access to a
+    gun, except in Spitter Only, where the spit reaches them. Oven checks
+    also need food: Seon's Food and Stuff, Uncooked Pizza or Raw Meat. In
+    Restricted Item Mode they need Seon's and one of the two items, and
+    stove checks require Frying Pan.
     """
     display_name = "PP-Bonus Locations"
 

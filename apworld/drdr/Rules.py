@@ -2476,7 +2476,7 @@ def set_rules(world) -> None:
     if world.options.pp_bonus_locations:
         restricted_mode_on = bool(world.options.restricted_item_mode.value)
 
-        # A microwave needs food. Seon's is where it comes from; being sent it
+        # An oven needs food. Seon's is where it comes from; being sent it
         # is just as good, except in restricted mode which needs both.
         if restricted_mode_on:
             microwave_food = And(CanReachRegion("Seon's Food and Stuff"),
@@ -2490,15 +2490,15 @@ def set_rules(world) -> None:
             And(CanReachRegion("Food Court"), Has("Uncooked Pizza")) if restricted_mode_on
             else CanReachRegion("Food Court"))
 
-        world.set_rule(world.multiworld.get_location("Use the Microwave in Jill's Sandwiches", world.player), And(CanReachRegion("Paradise Plaza"), microwave_food))
-        world.set_rule(world.multiworld.get_location("Use the Microwave in Chris's Fine Foods", world.player), And(CanReachRegion("Food Court"), microwave_food))
-        world.set_rule(world.multiworld.get_location("Use the Microwave in That's a Spicy Meatball!", world.player), And(CanReachRegion("Food Court"), microwave_food))
-        world.set_rule(world.multiworld.get_location("Use the Microwave in Central Tacos", world.player), And(CanReachRegion("Food Court"), microwave_food))
-        world.set_rule(world.multiworld.get_location("Use the Microwave in Meaty's Burgers", world.player), And(CanReachRegion("Food Court"), microwave_food))
-        world.set_rule(world.multiworld.get_location("Use the Microwave in Jade Paradise", world.player), And(CanReachRegion("Food Court"), microwave_food))
-        world.set_rule(world.multiworld.get_location("Use the Microwave in Teresa's Oven", world.player), And(CanReachRegion("Food Court"), microwave_food))
-        world.set_rule(world.multiworld.get_location("Use the Microwave in Colombian Roastmasters - Al Fresca Plaza", world.player), And(CanReachRegion("Al Fresca Plaza"), microwave_food))
-        world.set_rule(world.multiworld.get_location("Use the Microwave in Hamburger Fiefdom", world.player), And(CanReachRegion("Al Fresca Plaza"), microwave_food))
+        world.set_rule(world.multiworld.get_location("Use the Oven in Jill's Sandwiches", world.player), And(CanReachRegion("Paradise Plaza"), microwave_food))
+        world.set_rule(world.multiworld.get_location("Use the Oven in Chris's Fine Foods", world.player), And(CanReachRegion("Food Court"), microwave_food))
+        world.set_rule(world.multiworld.get_location("Use the Oven in That's a Spicy Meatball!", world.player), And(CanReachRegion("Food Court"), microwave_food))
+        world.set_rule(world.multiworld.get_location("Use the Oven in Central Tacos", world.player), And(CanReachRegion("Food Court"), microwave_food))
+        world.set_rule(world.multiworld.get_location("Use the Oven in Meaty's Burgers", world.player), And(CanReachRegion("Food Court"), microwave_food))
+        world.set_rule(world.multiworld.get_location("Use the Oven in Jade Paradise", world.player), And(CanReachRegion("Food Court"), microwave_food))
+        world.set_rule(world.multiworld.get_location("Use the Oven in Teresa's Oven", world.player), And(CanReachRegion("Food Court"), microwave_food))
+        world.set_rule(world.multiworld.get_location("Use the Oven in Colombian Roastmasters - Al Fresca Plaza", world.player), And(CanReachRegion("Al Fresca Plaza"), microwave_food))
+        world.set_rule(world.multiworld.get_location("Use the Oven in Hamburger Fiefdom", world.player), And(CanReachRegion("Al Fresca Plaza"), microwave_food))
 
         # Outside restricted mode a pan is always to hand. Spitter Only has
         # no pan at all, and drops the stove checks instead.
@@ -2516,10 +2516,10 @@ def set_rules(world) -> None:
         world.set_rule(world.multiworld.get_location("Spin the Display Rack at Jason Wayne's Sporting Goods Front", world.player), ep_shutter)
         world.set_rule(world.multiworld.get_location("Spin the Display Rack at Jason Wayne's Sporting Goods Back", world.player), ep_shutter)
 
-        # Microwaves and stoves are counted mall-wide, so these name every
+        # Ovens and stoves are counted mall-wide, so these name every
         # region holding one. Their own region is the Security Room, which is
         # sphere 0 and adds nothing.
-        world.set_rule(world.multiworld.get_location("Use All Microwaves", world.player), And(CanReachRegion("Paradise Plaza"), CanReachRegion("Food Court"), CanReachRegion("Al Fresca Plaza"), microwave_food))
+        world.set_rule(world.multiworld.get_location("Use All Ovens", world.player), And(CanReachRegion("Paradise Plaza"), CanReachRegion("Food Court"), CanReachRegion("Al Fresca Plaza"), microwave_food))
         if "Heat a pan on all stoves" not in _dropped:
             if restricted_mode_on:
                 world.set_rule(world.multiworld.get_location("Heat a pan on all stoves", world.player), And(CanReachRegion("Paradise Plaza"), CanReachRegion("Food Court"), CanReachRegion("Al Fresca Plaza"), Has("Frying Pan")))

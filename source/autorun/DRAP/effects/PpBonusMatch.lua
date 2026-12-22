@@ -1,8 +1,8 @@
 -- DRAP/effects/PpBonusMatch.lua
--- Which microwave, stove, dish, rack, treadmill or sandbag was that?
+-- Which oven, stove, dish, rack, treadmill or sandbag was that?
 --
 -- The Extra PP bonuses are COUNTED triggers: the game fires one Status message
--- per use and the Nth one awards "Use N Microwaves". That leaves the names
+-- per use and the Nth one awards "Use N Ovens". That leaves the names
 -- placeless, and forces the logic to approximate regions with region_counts.
 --
 -- Each object has a recorded position in shared data now, so a fired award can
@@ -34,7 +34,7 @@ local PM_TYPE = "app.solid.PlayerManager"
 
 -- How far the player may be from a recorded position and still be counted as
 -- standing at it. The closest two same-kind objects are the Food Court
--- microwaves at about 20 apart, and the treadmills at 1.5 -- but the player
+-- ovens at about 20 apart, and the treadmills at 1.5 -- but the player
 -- stands ON a treadmill, so their capture distance is near zero. 6 is wide
 -- enough for a stove the player backed away from and far short of 20.
 local NEAREST_LIMIT = 6.0
@@ -539,7 +539,7 @@ local last_send_at = {}
 --
 -- The award arrives the moment the game grants the bonus, but our instance
 -- index is built per scene and is not ready straight after an area load --
--- which is when a stove or microwave in a freshly entered area gets used, and
+-- which is when a stove or oven in a freshly entered area gets used, and
 -- the entry cutscene is playing. Giving up on the first attempt dropped the
 -- check entirely. Hold it and keep trying while the player is still there.
 local pending_awards = {}
@@ -589,7 +589,7 @@ end
 ------------------------------------------------------------
 -- Objects that change state rather than break
 ------------------------------------------------------------
--- A microwave is not destroyed, and the player can walk to another one while
+-- An oven is not destroyed, and the player can walk to another one while
 -- the first is still cooking -- so "nearest when the award lands" can name the
 -- wrong one. Watch the object's own state machine instead: uOm10c sits in
 -- RNO0_WAIT_COOK while cooking, and leaving that state is the food being done.
@@ -632,7 +632,7 @@ local function poll_state(scene, t)
         local now = (type(raw) == "boolean") and raw or tonumber(raw)
         local was = last_state[addr]
         last_state[addr] = now
-        -- Leaving the watched state. For a microwave that is the food coming
+        -- Leaving the watched state. For an oven that is the food coming
         -- out of RNO0_WAIT_COOK; for a stove it is the pan going on, which is
         -- when the game awards the PP.
         if was ~= nil and was == want and now ~= want then

@@ -126,7 +126,7 @@ def expand_trigger_location_names(entry: Dict[str, Any]) -> List[str]:
     if t == "counted":
         names: List[str] = []
         # Entries with recorded objects name each one instead of counting
-        # them. "Use 3 Microwaves" said nothing about where it was and forced
+        # them. "Use 3 Ovens" said nothing about where it was and forced
         # the logic to approximate regions; each instance carries its own.
         instances = entry.get("instances")
         if instances:

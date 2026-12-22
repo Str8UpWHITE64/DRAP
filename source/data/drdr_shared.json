@@ -3040,9 +3040,9 @@
       "all_msg_no": 262,
       "type": "counted",
       "max_count": 9,
-      "location_template_singular": "Use 1 Microwave",
-      "location_template_plural": "Use {n} Microwaves",
-      "all_location_name": "Use All Microwaves",
+      "location_template_singular": "Use 1 Oven",
+      "location_template_plural": "Use {n} Ovens",
+      "all_location_name": "Use All Ovens",
       "restricted_mode_items_any": [
         "Uncooked Pizza",
         "Raw Meat"
@@ -3066,15 +3066,15 @@
       "state_enum": "solid.MT2RE.uOm10c.RNO",
       "state_from": "RNO0_WAIT_COOK",
       "instances": [
-        { "name": "Use the Microwave in Jill's Sandwiches", "region": "Paradise Plaza", "scene": "s200", "x": 97.80, "y": 0.00, "z": -40.98 },
-        { "name": "Use the Microwave in Chris's Fine Foods", "region": "Food Court", "scene": "sa00", "x": -84.40, "y": 1.00, "z": 145.50 },
-        { "name": "Use the Microwave in That's a Spicy Meatball!", "region": "Food Court", "scene": "sa00", "x": -115.39, "y": 0.98, "z": 114.43 },
-        { "name": "Use the Microwave in Central Tacos", "region": "Food Court", "scene": "sa00", "x": -149.70, "y": 3.52, "z": 147.30 },
-        { "name": "Use the Microwave in Meaty's Burgers", "region": "Food Court", "scene": "sa00", "x": -144.87, "y": 3.52, "z": 167.20 },
-        { "name": "Use the Microwave in Jade Paradise", "region": "Food Court", "scene": "sa00", "x": -126.89, "y": 3.47, "z": 180.69 },
-        { "name": "Use the Microwave in Teresa's Oven", "region": "Food Court", "scene": "sa00", "x": -116.97, "y": 3.45, "z": 181.37 },
-        { "name": "Use the Microwave in Colombian Roastmasters - Al Fresca Plaza", "region": "Al Fresca Plaza", "scene": "s900", "x": -6.55, "y": 0.05, "z": 121.19 },
-        { "name": "Use the Microwave in Hamburger Fiefdom", "region": "Al Fresca Plaza", "scene": "s900", "x": 16.60, "y": 0.05, "z": 143.42 }
+        { "name": "Use the Oven in Jill's Sandwiches", "region": "Paradise Plaza", "scene": "s200", "x": 97.80, "y": 0.00, "z": -40.98 },
+        { "name": "Use the Oven in Chris's Fine Foods", "region": "Food Court", "scene": "sa00", "x": -84.40, "y": 1.00, "z": 145.50 },
+        { "name": "Use the Oven in That's a Spicy Meatball!", "region": "Food Court", "scene": "sa00", "x": -115.39, "y": 0.98, "z": 114.43 },
+        { "name": "Use the Oven in Central Tacos", "region": "Food Court", "scene": "sa00", "x": -149.70, "y": 3.52, "z": 147.30 },
+        { "name": "Use the Oven in Meaty's Burgers", "region": "Food Court", "scene": "sa00", "x": -144.87, "y": 3.52, "z": 167.20 },
+        { "name": "Use the Oven in Jade Paradise", "region": "Food Court", "scene": "sa00", "x": -126.89, "y": 3.47, "z": 180.69 },
+        { "name": "Use the Oven in Teresa's Oven", "region": "Food Court", "scene": "sa00", "x": -116.97, "y": 3.45, "z": 181.37 },
+        { "name": "Use the Oven in Colombian Roastmasters - Al Fresca Plaza", "region": "Al Fresca Plaza", "scene": "s900", "x": -6.55, "y": 0.05, "z": 121.19 },
+        { "name": "Use the Oven in Hamburger Fiefdom", "region": "Al Fresca Plaza", "scene": "s900", "x": 16.60, "y": 0.05, "z": 143.42 }
       ]
     },
     {

@@ -1073,7 +1073,7 @@ class DRWorld(World):
             # state.has must see it in every mode.
             item_classification = ItemClassification.progression
         elif name in microwave_food_items and self.options.pp_bonus_locations:
-            # Food items bypass the Seon's requirement in the microwave
+            # Food items bypass the Seon's requirement in the oven
             # rules, so state.has must be able to see them in every mode.
             item_classification = ItemClassification.progression
         elif name in challenge_tool_items:

@@ -554,8 +554,8 @@ specialty_items = {
     "Novelty Mask (Ghoul)",
     # Required for PP-bonus location gating in restricted_item_mode:
     "Frying Pan",      # gates "Heat a pan on N stoves" locations
-    "Uncooked Pizza",  # gates "Use N Microwaves" (alongside Raw Meat)
-    "Raw Meat",        # gates "Use N Microwaves" (alongside Uncooked Pizza)
+    "Uncooked Pizza",  # gates the oven checks (alongside Raw Meat)
+    "Raw Meat",        # gates the oven checks (alongside Uncooked Pizza)
     # Required for Honey Hunt in restricted_item_mode:
     "Queen",
     # Something to kill 500+ zombies in an area with, for the Zombie Kill
@@ -739,7 +739,7 @@ spitter_dropped_upgrades = {
 }
 
 # Food items that stand in for Seon's Food and Stuff access in the
-# microwave rules. Progression whenever PP-bonus locations exist, in any
+# oven rules. Progression whenever PP-bonus locations exist, in any
 # item mode -- state.has() only sees progression items.
 microwave_food_items = {
     "Uncooked Pizza",

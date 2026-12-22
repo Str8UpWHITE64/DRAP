@@ -36,7 +36,7 @@ Music Shuffle is described in [Custom music](MUSIC.md). The goals are described 
 | `zombie_kill_tiers` | Zombie Kill Tiers | easy | Adds "Kill N zombies in <area>" checks, counted per area: `none`, `easy` (default), `normal`, `nightmare`, or `genocide`. |
 | `kill_sanity` | KillSanity | false | Every zombie kill in each area is its own check, up to the number set by Zombie Kill Tiers. Adds many filler items. Genocide needs to be allowed in the `host.yaml` of whoever generates. |
 | `item_sanity` | ItemSanity | false | Picking up each kind of item for the first time is a check, for about 180 checks. Items can no longer be spawned from the window. Cannot be combined with Spitter Only. |
-| `pp_bonus_locations` | PP-Bonus Locations | true | Adds extra checks for PP-bonus events, such as the treadmills, sandbags, display racks, microwaves, and pans. |
+| `pp_bonus_locations` | PP-Bonus Locations | true | Adds extra checks for PP-bonus events, such as the treadmills, sandbags, display racks, ovens, and pans. |
 | `exclude_levels_above` | Exclude Levels Above | 30 | Level-ups above this value still exist as checks but are prevented from holding progression items. This setting can be used to limit how much grinding a run may demand. |
 | `exclude_rescues_above` | Exclude Rescues Above | 35 | "Rescue N survivors" checks above this value still exist but will not hold progression items. This option prevents the player from having to rescue every single survivor in the mall to retrieve an important item. |
 | `overtime_checks_filler` | Overtime Checks Filler | false | When enabled, every check in Overtime still exists but will only ever hold filler, so no progression is placed past the point of no return. |
