@@ -1030,7 +1030,12 @@ function M.reset_all()
     cfg.on_state_changed()
 end
 
--- New game: side-scoop progress resets, main completions persist.
+-- New game: side-scoop progress resets, main completions persist. So does a
+-- scoop marked keep_completed_on_new_game (the Special Forces). Both its checks
+-- are already sent, so reopening it brought the soldiers back after Meet Jessie
+-- and finished it again within a second, and the flag clean-up, which had
+-- already run once in that sitting, could miss it and leave them in the mall
+-- for good.
 function M.reset_for_new_game()
     cfg.log("NEW GAME detected -- resetting side scoop progress")
     clear_table(M.progress)
@@ -1040,7 +1045,7 @@ function M.reset_for_new_game()
         local data = cfg.scoop_data[name]
         if data and data.category == "Main" then
             main_preserved = main_preserved + 1
-        else
+        elseif not (data and data.keep_completed_on_new_game) then
             M.completed[name] = nil
             M.completion_times[name] = nil
             side_reset = side_reset + 1
