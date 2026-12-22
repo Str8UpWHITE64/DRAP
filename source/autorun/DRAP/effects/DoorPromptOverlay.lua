@@ -82,10 +82,11 @@ end
 -- the door whose anchor position is closest to the player and look up that
 -- specific door's redirect in DoorRandomizer.get_redirects().
 --
--- This only applies to the Wonderland Plaza (s300) <-> North Plaza (s400)
--- pair -- the only place in the game with two passable doorways between
--- the same two areas. Anchors captured 2026-04-30 by averaging two samples
--- per doorway via _G.drap_player_pos().
+-- Every pair of areas joined by two doors needs an entry here, one per
+-- direction. The Wonderland/North Plaza anchors were captured 2026-04-30 by
+-- averaging two samples per doorway via _G.drap_player_pos(). The others are
+-- the arrival position of the door coming the other way, as listed in the
+-- apworld's DoorRandomization.py.
 ------------------------------------------------------------
 
 local AMBIGUOUS_DOOR_ANCHORS = {
@@ -96,6 +97,23 @@ local AMBIGUOUS_DOOR_ANCHORS = {
     ["s400|s300"] = {
         { door_no = 0, x = -179.5, z = -104.7 },  -- west doorway
         { door_no = 1, x =  -85.3, z =  -80.5 },  -- east doorway
+    },
+    ["s401|s400"] = {
+        { door_no = 0, x =   -9.4, z = -203.2 },
+        { door_no = 1, x =  -17.4, z = -184.2 },
+    },
+    ["s400|s401"] = {
+        { door_no = 0, x =   -8.5, z = -204.8 },
+        { door_no = 1, x =  -15.7, z = -182.3 },
+    },
+    -- Only shuffled when the Rooftop doors are.
+    ["s230|s231"] = {
+        { door_no = 0, x =  197.0, z =   67.8 },
+        { door_no = 1, x =  193.8, z =   99.7 },
+    },
+    ["s231|s230"] = {
+        { door_no = 0, x = 196.75, z =  65.24 },
+        { door_no = 1, x =  195.0, z =  100.0 },
     },
 }
 
@@ -110,15 +128,16 @@ for code, info in pairs(Shared.SCENE_INFO) do
 end
 
 -- Pick the door_no whose anchor is closest to the current player position.
--- Returns 0 if either the (scene, target) pair isn't ambiguous (single-door
--- edge -- door_no=0 is a safe default) or the player position is unreadable.
+-- Returns 0 if the (scene, target) pair isn't ambiguous (single-door edge),
+-- and nil if it is but the player position is unreadable: a guess would name
+-- the other door's destination half the time.
 local function resolve_door_no(scene_code, target_code)
     local key = scene_code .. "|" .. target_code
     local candidates = AMBIGUOUS_DOOR_ANCHORS[key]
     if not candidates then return 0 end
 
     local px, _, pz = get_player_xyz()
-    if px == nil then return 0 end
+    if px == nil then return nil end
 
     local best_d2, best_door = math.huge, 0
     for _, c in ipairs(candidates) do
@@ -137,7 +156,8 @@ end
 -- using the per-door DoorRandomizer.get_redirects() table. Returns:
 --   resolved_actual_name (string) -- if the specific door is redirected to a
 --                                    non-vanilla destination
---   nil + true              -- if the specific door is NOT redirected (vanilla)
+--   nil + true              -- if the specific door is NOT redirected (vanilla),
+--                              or can't be told from its twin right now
 --   fallback                -- if the override doesn't apply (single-door edge,
 --                              missing data, etc.) -- caller uses its default
 --                              area-name-keyed lookup
@@ -150,6 +170,7 @@ local function override_actual_name(scene_code, vanilla_name)
     end
 
     local door_no = resolve_door_no(scene_code, target_code)
+    if door_no == nil then return nil, true end
     local door_id = string.format("SCN_%s|%s|door%d", scene_code, target_code, door_no)
 
     local DR = _G.AP and _G.AP.DoorRandomizer
@@ -177,6 +198,14 @@ local function held_vanilla(scene_code, vanilla_name)
     local DR = _G.AP and _G.AP.DoorRandomizer
     if not (DR and DR.is_vanilla_held and scene_code and vanilla_name) then return false end
     return DR.is_vanilla_held(scene_code, NAME_TO_SCENE_CODE[vanilla_name]) == true
+end
+
+-- While the shuffle is suppressed (the Hideout case) every door goes where
+-- its sign says. Unlike a held door, it can still be waiting on a key.
+local function shuffle_suppressed()
+    local DR = _G.AP and _G.AP.DoorRandomizer
+    if not (DR and DR.is_suppressed) then return false end
+    return DR.is_suppressed() == true
 end
 
 ------------------------------------------------------------
@@ -432,7 +461,7 @@ local function show_nearby_door()
     local scene = get_current_scene_code()
     local to_name = anchor.to
     local held = held_vanilla(scene, anchor.vanilla)
-    if held then to_name = anchor.vanilla end
+    if held or shuffle_suppressed() then to_name = anchor.vanilla end
     -- A held door is never locked (DoorSceneLock.should_disable_door), so it
     -- waits on no key.
     local key = (not held) and locked_key_for(scene, NAME_TO_SCENE_CODE[to_name]) or nil
@@ -506,7 +535,7 @@ local function update_overlay()
     local scene_table = scene and _state.redirects_by_scene[scene] or nil
     local actual_name = scene_table and scene_table[vanilla_name] or nil
 
-    -- For known 2-door same-destination edges (Wonderland<->North Plaza),
+    -- For known 2-door same-destination edges (AMBIGUOUS_DOOR_ANCHORS),
     -- override the area-name-keyed lookup with a per-door lookup. The
     -- area-name map collapses door0 + door1, so without this the overlay
     -- would mis-promise where the player is going for whichever door
@@ -515,7 +544,7 @@ local function update_overlay()
     if override_handled then
         actual_name = override   -- string => use it; nil => suppress overlay
     end
-    if actual_name and held_vanilla(scene, vanilla_name) then
+    if actual_name and (shuffle_suppressed() or held_vanilla(scene, vanilla_name)) then
         actual_name = nil
     end
 
@@ -634,7 +663,7 @@ end
 -- to a specific doorway with the signboard panel showing, run this in the
 -- REFramework console, and the printed (x, y, z) is the player position to
 -- associate with that specific door. Used when assembling the hardcoded
--- per-door overrides for the s300<->s400 (Wonderland<->North) pairs.
+-- per-door overrides in AMBIGUOUS_DOOR_ANCHORS.
 --- The capture used to map the Maintenance Tunnel doorways: stand in a spot,
 --- run it, and the printed position is what to associate with that door.
 ---
