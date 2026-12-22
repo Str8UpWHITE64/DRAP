@@ -179,17 +179,42 @@ local function refresh_jessie_state()
     if met ~= nil then before_jessie = (met == false) end
 end
 
+-- Some doors carry a second box that plays a story event instead of jumping.
+-- The event happens in its own place wherever the door has been shuffled to,
+-- and while the story waits for it the plain door boxes at that spot are off.
+-- Judged by the shuffled door, all four that open Backup for Brad could be shut
+-- with the Food Court itself in reach, and the case could never start. So these
+-- answer to the area they name (the vanilla target), never to the shuffle.
+--
+-- Not listed: evs18, the Security Room's first trip to the Rooftop. The logic
+-- counts on that door for the key of wherever it leads, so it stays with it.
+local EVENT_BOXES = {
+    evm12 = true,     -- Backup for Brad
+    evm20 = true,     -- Rescue the Professor
+    evm32_a = true,   -- carrying Isabela back, at the Rooftop vent
+    evs02 = true,     -- North Plaza, at the door of Carlito's Hideout
+}
+-- CHECK bit of a box that jumps through the door; an event box has it clear.
+local CHECK_AREA_JUMP = 0x100
+
+--- Whether a box plays one of those events instead of using its door.
+function M.is_event_box(event_name, check)
+    return EVENT_BOXES[event_name] == true
+        and (math.tointeger(tonumber(check)) or 0) & CHECK_AREA_JUMP == 0
+end
+
 -- Whether one door should be shut, given the layout's vanilla target and its
--- HIT_DATA. Kept apart from the scan so it can be tested without standing up
--- the whole reflection walk.
+-- HIT_DATA; event_box is is_event_box's answer for it. Kept apart from the scan
+-- so it can be tested without standing up the whole reflection walk.
 --
 -- The prologue exception keys on the vanilla target, not on where the door now
 -- leads: it identifies the Security Room's mall door, which the player has to
 -- walk through for the opening cutscene. The game barricades that doorway
 -- itself until Jessie, so the mod has no business locking it -- and the door
 -- is still that doorway however the shuffle rerouted it.
-function M.should_disable_door(level_path, origin_code, jump_name, hit_data, pre_jessie)
+function M.should_disable_door(level_path, origin_code, jump_name, hit_data, pre_jessie, event_box)
     if jump_name == nil or jump_name == "" then return false end
+    if event_box then return door_is_locked(origin_code, jump_name) end
     -- Keyed on the doorway's own identity, not where it now leads: under Door
     -- Locks the shuffle moves the destination, and the prologue still has to
     -- be walkable.
@@ -350,7 +375,10 @@ local function rescan_current_area_doors()
 
                                 local mHitData_val = Shared.get_field_value(li, {"mHitData", "<mHitData>k__BackingField"})
 
-                                -- Special case for Food Court
+                                local event_box = M.is_event_box(event_name,
+                                    Shared.get_field_value(li, {"CHECK", "<CHECK>k__BackingField"}))
+
+                                -- Two of Brad's boxes name no area at all
                                 if jump_name == "" and event_name == "evm12" then
                                     jump_name = "sa00"
                                 end
@@ -358,7 +386,7 @@ local function rescan_current_area_doors()
                                 if mHitData_val and jump_name ~= "" then
                                     record_trigger(origin_code, jump_name, mHitData_val, li)
                                     if M.should_disable_door(level_path, origin_code,
-                                                             jump_name, mHitData_val, before_jessie) then
+                                                             jump_name, mHitData_val, before_jessie, event_box) then
                                         disable_hitdata(li, mHitData_val)
                                     else
                                         enable_hitdata(li, mHitData_val)
