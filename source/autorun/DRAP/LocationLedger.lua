@@ -58,12 +58,19 @@ end
 
 local load_json_if_exists = Shared.load_json_if_exists
 
+-- REFramework writes an empty table as null, and a null field is absent when
+-- it is read back. A run saved before its first check therefore has no
+-- `locations`. It is still that run's ledger, skills and trap tallies
+-- included, as long as it says which slot and seed it belongs to.
 local function load_valid(path)
     local ok, data = pcall(load_json_if_exists, path)
-    if ok and type(data) == "table" and type(data.locations) == "table" then
-        return data
+    if not ok or type(data) ~= "table" then return nil end
+    if data.locations == nil and data.slot ~= nil and data.seed ~= nil
+        and tonumber(data.schema_version) then
+        data.locations = {}
     end
-    return nil
+    if type(data.locations) ~= "table" then return nil end
+    return data
 end
 
 local function path_for(slot_token, seed_token)
