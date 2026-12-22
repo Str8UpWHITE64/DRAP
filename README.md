@@ -63,6 +63,7 @@ Each play session writes its own log, named for when you started the game, in `r
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [About and credits](docs/ABOUT.md)
 - [Beginner's Guide](Beginner's%20Guide.md)
+- [ItemSanity Guide](ItemSanity%20Guide.md): where each item type can be picked up.
 - Licenses: [DRAP](LICENSE) and [third-party](THIRD-PARTY-LICENSES.md). REFramework is by [praydog](https://github.com/praydog/REFramework) and lua-apclientpp by [black-sliver](https://github.com/black-sliver/lua-apclientpp), both MIT.
 
 Thanks to Razgriz for helping build ScoopSanity, to Razgriz, Mr_Rippe, and Ice300 for helping with testing, and to ArsonAssassin for help with the APWorld.
