@@ -3242,7 +3242,7 @@
       "description": {
         "location": "Seon's Food and Stuff",
         "trigger": "Open the back office hallway door in the Seon's Food and Stuff",
-        "description": "Find medicine for Brad in Seon's and return to the Security Room"
+        "description": "Grab the medicine in Seon's and bring it back to Jessie in the Security Room"
       },
       "disp_flag": 2499,
       "disp_end_flag": 2545,

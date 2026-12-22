@@ -118,6 +118,8 @@ local game_text = {}              -- mission -> { title, info, hint }, read on t
 -- where to go. A mission with steps gives each step its own hint instead.
 local HINT_OVERRIDE = {
     ["Hideout"] = "Enter the Security Room, then head to Carlito's Hideout in North Plaza with Isabela.",
+    -- The game's hint stops at finding the medicine.
+    ["Medicine Run"] = "Grab the medicine in Seon's and bring it back to the Security Room",
 }
 
 --- The game's text without its clock: missions do not run to the game's schedule
@@ -1663,5 +1665,6 @@ _G.drap_mt_state = function()
 end
 
 M._guid_text = guid_text
+M._load_game_text = load_game_text
 
 return M
