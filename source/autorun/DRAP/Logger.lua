@@ -27,7 +27,7 @@ local Logger = {}
 --- Client-side mod version, stamped into every log header so a pasted log
 --- identifies its own build. tools/build_release.py fails the build when this
 --- drifts from world_version in apworld/drdr/archipelago.json -- bump both.
-Logger.VERSION = "2.0.0"
+Logger.VERSION = "2.0.1"
 
 ------------------------------------------------------------
 -- Levels
