@@ -830,12 +830,13 @@ def set_rules(world) -> None:
         world.set_rule(world.multiworld.get_entrance("North Plaza -> Crislip's Home Saloon", world.player),
                       _door("Crislip's Home Saloon Key", "Crislip's Home Saloon - North Plaza Key"))
 
-        # Split Keys gives the passage a key of its own on top of the scoop.
-        _greg = CanReachLocation("Defeat Adam")
-        if world.options.split_keys:
-            _greg = And(_greg, Has("Paradise Plaza - Wonderland Plaza Key"))
-        world.set_rule(world.multiworld.get_entrance("Paradise Plaza -> Wonderland Plaza", world.player), _greg)
-        world.set_rule(world.multiworld.get_entrance("Wonderland Plaza -> Paradise Plaza", world.player), _greg)
+        # Greg's passage opens after the scoop, and its door takes a key like the rest.
+        world.set_rule(world.multiworld.get_entrance("Paradise Plaza -> Wonderland Plaza", world.player),
+                      And(CanReachLocation("Defeat Adam"),
+                          _door("Wonderland Plaza Key", "Paradise Plaza - Wonderland Plaza Key")))
+        world.set_rule(world.multiworld.get_entrance("Wonderland Plaza -> Paradise Plaza", world.player),
+                      And(CanReachLocation("Defeat Adam"),
+                          _door("Paradise Plaza Key", "Paradise Plaza - Wonderland Plaza Key")))
         _ramp_to_park = _door("Leisure Park Key", "Leisure Park - Maintenance Tunnel Key")
         world.set_rule(world.multiworld.get_entrance("Maintenance Tunnel -> Leisure Park", world.player),
                       _ramp_to_park)
