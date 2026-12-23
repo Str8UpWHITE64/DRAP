@@ -5,7 +5,7 @@ An [Archipelago](https://archipelago.gg) randomizer for Dead Rising Deluxe Remas
 ## What you need
 
 - Dead Rising Deluxe Remaster on Steam, on Windows. Linux and Steam Deck work through Proton.
-- [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.4 or newer.
+- [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) 0.6.7 or newer.
 - The two downloads from the [DRAP releases page](https://github.com/Str8UpWHITE64/DRAP/releases): `DRAP_<version>.zip` and `drdr.apworld`.
 
 - A tracker is optional but strongly recommended: [Universal Tracker](https://github.com/FarisTheAncient/Archipelago/releases?q=Tracker) or the [PopTracker pack](https://github.com/RazgrizEast/dead-rising-poptracker-razgriz) for this game. Some checks are in logic earlier than you might expect, and a tracker shows what you can do right now.
@@ -15,7 +15,7 @@ The zip already contains the mod loader (REFramework 1.5.9.1) and the Archipelag
 ## Install
 
 1. Close the game. Open its folder: in Steam, right-click the game, then **Manage**, then **Browse local files**. This is the "game folder" below.
-2. Extract `DRAP_<version>.zip` so that its **contents** land directly in the game folder, next to `DRDR.exe`. Do not leave a `DRAP` folder (or any other wrapper folder) inside the game folder. The easiest way is to extract the zip somewhere else first, open the folder it makes, select everything inside, and copy it into the game folder. Let it overwrite `dinput8.dll` and `re2_fw_config.txt`.
+2. Extract `DRAP_<version>.zip` so that its **contents** land directly in the game folder, next to `DRDR.exe`. Do not leave a `DRAP` folder (or any other wrapper folder) inside the game folder. The easiest way is to extract the zip somewhere else first, open the folder it makes, select everything inside, and copy it into the game folder. Let it overwrite `dinput8.dll`, `lua-apclientpp.dll`, and `re2_fw_config.txt`.
    When you are done, the game folder should look like this, with `dinput8.dll`, `lua-apclientpp.dll`, and the `reframework` folder sitting right beside `DRDR.exe`:
    ```
    DEAD RISING DELUXE REMASTER
@@ -33,13 +33,20 @@ If the mod says `lua-apclientpp.dll` could not load, extract the zip again and m
 
 Already have REFramework? Let the zip replace it. Versions older than 1.5.8 do not support this game and fail in ways that are hard to trace. If you keep your own `re2_fw_config.txt`, it must contain `LooseFileLoader_Enabled=true`.
 
+## Upgrading from 1.1.1
+
+1. A run started on 1.1.1 or older cannot be continued on 2.0.0, so finish it before you upgrade.
+2. Close the game and extract the new zip into the game folder as above, overwriting everything. `lua-apclientpp.dll` has changed too.
+3. Replace `drdr.apworld` in `custom_worlds` with the new one.
+4. Make a new YAML with **Generate Template Options**. `exclude_levels` is gone (`exclude_levels_above` sets the limit on its own), and some item and location names have changed, so lists of names in an old YAML may no longer work.
+
 ## Play
 
 1. **Generate.** In the Archipelago Launcher choose **Generate Template Options**, open `Dead Rising Deluxe Remaster.yaml`, set your name (for example `Player1`) and your options, and put it in the `Players` folder. Then choose **Generate** and host the result, or upload it to archipelago.gg.
 2. **Connect.** At the title screen, in the Archipelago client window, enter the server (for example `localhost:38281`), your slot name (`Player1`) and the password if there is one. Wait for it to connect.
 3. **Start.** Begin a new game. Items you have already received are given again at the start of a new game.
 
-Each seed saves to its own folder, `AP_Saves/<slot>_s<seed>`, inside the game folder, so your normal saves are not touched. See [Saves](docs/SAVES.md).
+Each seed saves to its own folder, `AP_Saves/<slot>~<code>_s<seed>`, inside the game folder, so your normal saves are not touched. `<code>` is a few characters worked out from your slot name. See [Saves](docs/SAVES.md).
 
 The options that matter most are `goal`, `scoop_sanity`, and `music_shuffle`. See [Options](docs/OPTIONS.md) for all of them and [Getting started](docs/GETTING_STARTED.md) for how the game plays.
 

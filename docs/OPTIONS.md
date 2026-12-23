@@ -15,10 +15,10 @@ Music Shuffle is described in [Custom music](MUSIC.md). The goals are described 
 
 | Key | Name | Default | What it does |
 |---|---|---|---|
-| `exclude_locations` | Exclude Locations |  | Locations that will not hold progression items (standard Archipelago option). |
+| `exclude_locations` | Excluded Locations |  | Locations that will not hold progression items (standard Archipelago option). |
 | `priority_locations` | Priority Locations |  | Locations that will hold progression items (standard Archipelago option). |
 | `start_location_hints` | Start Location Hints |  | Locations hinted at the start (standard Archipelago option). |
-| `start_inventory_from_pool` | Start Inventory From Pool |  | Items you start with that are taken from the pool (standard Archipelago option). |
+| `start_inventory_from_pool` | Start Inventory from Pool |  | Items you start with that are taken from the pool (standard Archipelago option). |
 | `guaranteed_items` | Guaranteed Items |  | Items that are guaranteed to be in the item pool, with the number of copies set for each. See below. |
 | `death_link` | Death Link | false | Share deaths with other DeathLink players (standard Archipelago option). |
 | `damage_link` | DamageLink | false | Share damage with the rest of the multiworld. Eighty damage points are one health block, and one packet is capped at one block. |
@@ -35,7 +35,8 @@ Music Shuffle is described in [Custom music](MUSIC.md). The goals are described 
 | `kent_scoop_order` | Kent Scoop Order | progressive | How Kent's three scoops reach you with ScoopSanity: `progressive` (default) or `separate`. |
 | `zombie_kill_tiers` | Zombie Kill Tiers | easy | Adds "Kill N zombies in <area>" checks, counted per area: `none`, `easy` (default), `normal`, `nightmare`, or `genocide`. |
 | `kill_sanity` | KillSanity | false | Every zombie kill in each area is its own check, up to the number set by Zombie Kill Tiers. Adds many filler items. Genocide needs to be allowed in the `host.yaml` of whoever generates. |
-| `item_sanity` | ItemSanity | false | Picking up each kind of item for the first time is a check, for about 180 checks. Items can no longer be spawned from the window. Cannot be combined with Spitter Only. |
+| `item_sanity` | ItemSanity | false | Picking up each kind of item for the first time is a check, for up to 198 checks. Items can no longer be spawned from the window. Cannot be combined with Spitter Only. |
+| `blender_item_logic` | Blender Item Logic | false | Puts the Blender in logic, so a weapon or juice blended from two items counts toward reaching checks. Weapon recipes need Book [Blender Manual]; two foods make a juice without it. With ItemSanity, it adds the Molotov Cocktail and seven juice checks, and the Machine Gun, Rocket Launcher and Meat Cleaver checks exist on every goal (no Rocket Launcher check with Exclude Overpowered Items on). |
 | `pp_bonus_locations` | PP-Bonus Locations | true | Adds extra checks for PP-bonus events, such as the treadmills, sandbags, display racks, ovens, and pans. |
 | `exclude_levels_above` | Exclude Levels Above | 30 | Level-ups above this value still exist as checks but are prevented from holding progression items. This setting can be used to limit how much grinding a run may demand. |
 | `exclude_rescues_above` | Exclude Rescues Above | 35 | "Rescue N survivors" checks above this value still exist but will not hold progression items. This option prevents the player from having to rescue every single survivor in the mall to retrieve an important item. |
@@ -44,15 +45,15 @@ Music Shuffle is described in [Custom music](MUSIC.md). The goals are described 
 | `extra_pp_stickers` | Extra PP Stickers | false | Adds 100 extra PP stickers to the mall in places the vanilla game has none. Photograph them the same way you would a vanilla PP sticker. Each photo is worth only 1 PP. |
 | `door_randomizer` | Door Randomizer | false | When enabled, door connections throughout the mall are randomized depending on the setting chosen below. Each entrance will lead to an unexpected location. |
 | `door_randomizer_mode` | Door Randomizer Mode | paired | `paired` (default) or `chaos`. Chaos gives you every area key at the start. |
-| `door_locks` | Door Locks | false | When enabled (and Door Randomizer is on), moving to a new area will require having that area's key. Logic will be updated to reflect your randomized layout. |
-| `randomize_rooftop_service_hallway_doors` | Randomize Rooftop/Warehouse Doors | false | When enabled (and Door Randomizer is on), this option adds the doors between Rooftop and Warehouse into the randomization pool. |
+| `door_locks` | Door Locks | false | When enabled, moving to a new area will require having that area's key. Needs Door Randomizer in `paired` mode; `chaos` ignores it. With ScoopSanity it also needs Randomize Rooftop/Warehouse Doors off, or the seed will not generate. Logic will be updated to reflect your randomized layout. |
+| `randomize_rooftop_service_hallway_doors` | Randomize Rooftop/Warehouse Doors | false | When enabled (and Door Randomizer is on), this option adds the doors between Rooftop and Warehouse into the randomization pool. Cannot be combined with Door Locks when ScoopSanity is on. |
 | `restricted_item_mode` | Restricted Item Mode | false | When enabled, players cannot pick up items in the world unless they have been sent to them by the Archipelago server. This creates a more challenging experience where you must rely on items from other players or your own location checks. |
 | `car_keys` | Car Keys | false | The mall's drivable vehicles stay locked until you receive their key (Sedan, Sports Car, Truck, Motorcycle, and Convict Humvee). Restricted Item Mode turns this on automatically. The Convict Humvee Key counts toward Leisure Park kills, Road Rage and Road Warrior once you can defeat the convicts. In Restricted Item Mode, that route requires access to a Submachine Gun unless Spitter Only is on. |
 | `camera_item` | Camera Item | false | The camera becomes an item. Until you receive the Camera, Frank can still raise it and aim, but the shutter will not fire. |
-| `split_keys` | Split Keys | false | Normally, an area key opens all doors leading into an area. The 'Wonderland Plaza Key' opens the doors to it from both North Plaza and the Food Court. |
+| `split_keys` | Split Keys | false | Normally, an area key opens all doors leading into an area. The 'Wonderland Plaza Key' opens the doors to it from both North Plaza and the Food Court. With this on, each entrance has its own key instead, such as the 'Food Court - Wonderland Plaza Key'. With Door Randomizer and Door Locks, area keys are used. |
 | `start_with_all_keys` | Start With Every Door Key | false | You start with every door key, so the whole mall is open from the start. The keys are taken out of the item pool and filler takes their place. |
 | `overtime_progression_gating` | Extra Overtime Keys | false | Adds two key items that Overtime needs: the Clock Tower Tunnel Key and the Humvee Key. Only matters for Ending S. |
-| `exclude_overpowered_items` | Exclude Overpowered Items | false | Removes the Book [Infinite Durability], Book [Martial Master], Laser Sword, Real Mega Buster, and Rocket Launcher from the item pool. With it off, at least one of each is always in the pool. Items named in Guaranteed Items are still added. |
+| `exclude_overpowered_items` | Exclude Overpowered Items | false | Removes the Book [Infinite Durability], Book [Martial Master], Laser Sword, Real Mega Buster, and Rocket Launcher from the item pool. With it off, at least one of each is always in the pool. Items named in Guaranteed Items are still added. With ItemSanity, turning this on also removes the pickup checks for the Laser Sword, Real Mega Buster and Rocket Launcher. |
 | `enable_skill_items` | Enable Skill Items | true | Frank's 21 combat skills (Jump Kick, Suplex, and so on) become items in the pool. They are Useful, not progression. |
 | `enable_stat_items` | Enable Stat Items | true | When enabled, Progressive stat upgrades become AP items in the pool: Health (+1000), Attack (+25%), Throw (+25), Item Slot (+1), Run Level (+1). Classified as Useful. |
 | `enable_extra_stat_buffs` | Enable Extra Stat Buffs | false | Adds extra stat-upgrade items that push past the vanilla level 50 caps (more Health, Attack, Throw, Item Slots, and speed). |
@@ -61,7 +62,7 @@ Music Shuffle is described in [Custom music](MUSIC.md). The goals are described 
 | `trap_percentage` | Trap Percentage | 10 | Percentage of filler-item slots that become traps. 0 is no traps, 10 is the default, and 100 is all filler. |
 | `hostile_survivor_count_min` | Hostile NPC Count Min | 1 | Minimum number of hostile NPCs spawned per Hostile NPC Trap. Each trap rolls between min and max (inclusive) at fire time. |
 | `hostile_survivor_count_max` | Hostile NPC Count Max | 3 | Maximum number of hostile NPCs spawned per Hostile NPC Trap (1 to 10). |
-| `cult_limited` | Cult Limited | false | In ScoopSanity, cultists will appear after beginning either "The Cult" or "A Strange Group", and they will remain in the mall indefinitely. |
+| `cult_limited` | Cult Limited | false | In ScoopSanity, cultists appear after beginning either "The Cult" or "A Strange Group" and remain in the mall indefinitely. With this on, once Sean is defeated they leave the mall as in the regular game, and stay only outside his boss room in Colby's. This option has no effect if ScoopSanity is off. |
 | `special_forces_mode` | Special Forces Mode | none | Puts the Special Forces in the mall before Overtime: `none` (default), `item`, or `permanent`. |
 | `spitter_only` | Spitter Only | false | This mode limits Frank to Spitfire only. Other weapons are removed from the item pool; skills, stats, keys, traps, and healing items stay. Paul Carson cannot be rescued, so "Pied Piper - Get 47 survivors to join" replaces "Pied Piper - Get 48 survivors to join". |
 | `night_mode_enabled` | Night Mode | false | When enabled, zombies behave as if it is always night, regardless of the in-game time. |

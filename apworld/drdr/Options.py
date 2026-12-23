@@ -40,7 +40,7 @@ class RestrictedItemMode(Toggle):
 class ItemSanity(Toggle):
     """
     Picking up each item for the first time is a check: the first Chair, the
-    first Katana, and so on. Adds about 180 checks total.
+    first Katana, and so on. Adds up to 198 checks.
 
     If this mode is on, items cannot be manually spawned in. They must be
     picked up wherever they are in the mall. Books are still sent and still
@@ -83,7 +83,7 @@ class BlenderItemLogic(Toggle):
     checks. With ItemSanity, Pick up Molotov Cocktail and the seven juice
     checks are added, and Pick up Machine Gun, Rocket Launcher and Meat Cleaver
     exist on every goal (they no longer only hold filler under Overtime Checks
-    Filler).
+    Filler). Exclude Overpowered Items still removes the Rocket Launcher check.
 
     Off: no Blender in logic. Universal Tracker still shows a check a Blender
     can reach as glitched. "Rampage - Defeat 100 enemies with a rocket launcher"
@@ -240,7 +240,8 @@ class DoorLocks(Toggle):
     having that area's key. Logic will be updated to reflect your randomized layout.
 
     Door Locks is only possible with Paired Mode. With Split Keys on, Split Keys
-    is ignored and the area keys are used.
+    is ignored and the area keys are used. With ScoopSanity on, Randomize
+    Rooftop/Warehouse Doors has to be off, or the seed will not generate.
 
     Has no effect if Door Randomizer is disabled.
     """
@@ -257,6 +258,8 @@ class RandomizeRooftopServiceHallwayDoors(Toggle):
     Door Randomizer on. The reason for this is that the cutscene with Jessie
     in the Warehouse is required at the start of every run. If these doors are
     randomized, finding the Warehouse to begin with is much more difficult.
+
+    Cannot be combined with Door Locks when ScoopSanity is on.
 
     Has no effect if Door Randomizer is disabled.
     """
@@ -321,8 +324,9 @@ class ScoopSanity(Toggle):
     it until all prior main scoops have been completed. Even if you begin a new run,
     Main Scoop progress will be saved and they do not need to be repeated.
 
-    Side Scoops are also items, and they spawn into the world right away. For
-    example, receiving "Lovers" spawns Tonya and Ross in Wonderland Plaza. If
+    Side Scoops are also items, and most spawn into the world right away. For
+    example, receiving "Lovers" spawns Tonya and Ross in Wonderland Plaza. Some
+    wait for another scoop or an item, and the Scoops tab says which. If
     you begin a new run, all Side Scoops will respawn in the mall.
 
     If ScoopSanity is disabled, time will move normally and the game plays similarly
@@ -736,13 +740,14 @@ class CarKeys(Toggle):
       * Sedan Key          — the white sedan in the Maintenance Tunnel
       * Sports Car Key     — the red sports car in Leisure Park
       * Truck Key          — the box truck in the Maintenance Tunnel
-      * Motorcycle Key     — both motorcycles, in Leisure Park and (after
-                             Girl Hunting) North Plaza
+      * Motorcycle Key     — both motorcycles, in Leisure Park and North
+                             Plaza (without ScoopSanity, the North Plaza one
+                             only after Girl Hunting)
       * Convict Humvee Key — the convicts' vehicle in Leisure Park
 
     For locations that require vehicles, logic is updated to reflect these
-    items. The vehicle kill checks (Road Rage, Road Warrior) take any car, and "Jump a
-    vehicle 50 feet" needs the sedan or the sports car.
+    items. The vehicle kill checks (Road Rage, Road Warrior) take any car, and "Stunt
+    Rider - Jump a vehicle 33 feet" needs the sedan or the sports car.
 
     If Zombie Kill Tiers is active, the per-area zombie kill checks in
     Leisure Park and the Maintenance Tunnel also require a car in that
@@ -869,8 +874,8 @@ class CostumeChaosMode(Toggle):
     area, with a fresh random outfit each time.
 
     Uses the same Body-first randomization rules as Random Starting Costume.
-    Each area transition will count toward the "Change into 5 new
-    outfits" achievement, which may complete that location very quickly.
+    Each area transition will count toward the "Sharp Dresser - Change
+    into 5 different costumes" check, which may complete that location very quickly.
 
     Compatible with Random Starting Costume. If both are on, the starting
     costume picks the look at session start and chaos mode reshuffles on
@@ -964,6 +969,9 @@ class ExcludeOverpoweredItems(Toggle):
 
     Note: items explicitly listed under Guaranteed Items are still added
     even when this option is on, since that's an explicit user override.
+
+    With ItemSanity, this also removes the pickup checks for the Laser Sword,
+    Real Mega Buster and Rocket Launcher.
     """
     display_name = "Exclude Overpowered Items"
     default = False

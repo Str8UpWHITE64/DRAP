@@ -92,7 +92,7 @@ This page lists roughly where each item can be picked up.
 | Pick up Handgun | Paradise Plaza; Colby's Movieland; Wonderland Plaza; North Plaza; Crislip's Home Saloon; Seon's Food and Stuff; Leisure Park; Al Fresca Plaza; Food Court | - |
 | Pick up Hanger | Entrance Plaza Storefronts; Paradise Plaza; Wonderland Plaza; Al Fresca Plaza | - |
 | Pick up HDTV | Entrance Plaza; Wonderland Plaza | - |
-| Pick up Heavy Machine Gun | TODO: where it drops | Can reach 'Defeat the convicts' |
+| Pick up Heavy Machine Gun | Leisure Park | Can reach 'Defeat the convicts' |
 | Pick up Hedge Trimmer | Crislip's Home Saloon; Leisure Park; Al Fresca Plaza | - |
 | Pick up Hockey Stick | Entrance Plaza Storefronts | - |
 | Pick up Hunk of Meat | Entrance Plaza; Paradise Plaza; Wonderland Plaza; North Plaza; Leisure Park; Al Fresca Plaza; Food Court | - |

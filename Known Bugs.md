@@ -7,7 +7,7 @@ The in-game HUD mission list does not always match your current scoop. Open the 
 
 ## I'm Playing ScoopSanity And I Got Entrance Plaza Key Before Paradise Plaza
 
-In ScoopSanity, you can exit and enter the Security Room through the normally closed Entrance Plaza door. If the door is locked when you start a mission in the Security Room, go to Rooftops and then go back to Security Room.
+In ScoopSanity, you can exit and enter the Security Room through the normally closed Entrance Plaza door.
 
 ## I Have The Maintenance Tunnel Access Key But Can't Enter Through The Doors
 
@@ -19,7 +19,7 @@ You need Leisure Park Key as well. The End of the mission ejects you to Leisure 
 
 ## I Can't Do My Next Scoop On The List
 
-You need to unlock the scoops to be able to complete them. A green scoop means it's your current scoop, a blue scoop means it's unlocked but not your current scoop, and a red scoop means it's not unlocked.
+You need to unlock the scoops to be able to complete them. A green scoop means it's your current scoop, a mint scoop means it's unlocked but waiting its turn, a blue scoop means it's unlocked but you can't reach it yet, and a dark gray scoop means it's not unlocked.
 
 ## I Reloaded A Save And My Survivors Didn't Spawn
 
@@ -41,9 +41,9 @@ With ScoopSanity off, Drivin' Carlito works as in the normal game: he is only in
 
 ## I Grabbed The Maintenance Tunnel Access Key In The Maintenance Tunnel But I Still Logically Can't Access Another Area
 
-"Obtain Maintenance Tunnel Access Key" is an in-game check that sets a flag to unlock these doors. This flag being set is also why when you receive the Maintenance Tunnel Access Key, it automatically sends the "Obtain Maintenance Tunnel Access Key" check. The AP does not currently consider these doors unlocking early as in Logic, but expects you to receive the Maintenance Tunnel Access Key as an item before going through the Maintenance Tunnel Access doors.
+"Obtain Maintenance Tunnel Key" is an in-game check for picking up that key, which sets a flag to unlock these doors. This flag being set is also why when you receive the Maintenance Tunnel Access Key, it automatically sends the "Obtain Maintenance Tunnel Key" check. Logic counts either one: the Access Key item, or being able to get into the Maintenance Tunnel to pick the key up. You still need the Maintenance Tunnel Key for these doors, and the key to the area on the other side.
 
-TL;DR Logic wants you to obtain the Key item before it puts stuff in logic.
+TL;DR The Access Key item is not the only way through, so check the other keys that door needs.
 
 ## A Cutscene Keeps Replaying In The Security Room Whenever I Enter The Door
 

@@ -3,20 +3,24 @@
 With **Redirect Saves** on, every seed saves to its own folder inside the game's install folder:
 
 ```
-C:\Program Files (x86)\Steam\steamapps\common\DEAD RISING DELUXE REMASTER\AP_Saves\{Slot}_s{Seed}
+C:\Program Files (x86)\Steam\steamapps\common\DEAD RISING DELUXE REMASTER\AP_Saves\{Slot}~{Code}_s{Seed}
 ```
+
+`{Code}` is a few characters worked out from your slot name.
 
 These saves never go through Steam, so they are not backed up to Steam Cloud, and they are not
 counted against Steam's limits. To clean up, delete the folders inside `AP_Saves` for seeds you are
 finished with. Your vanilla saves are untouched and stay in Steam's store as always.
 
-Seeds you played on an older version of the mod kept their saves in Steam's store
-(`C:\Program Files (x86)\Steam\userdata\{Your SteamID}\2527390\remote\win64_save_AP_*`). To keep
-playing one of those, close the game and copy that seed's files into `AP_Saves\{Slot}_s{Seed}`
-(create the folder if it is not there yet; the name is the part after `win64_save_AP_`).
+Version 1.1.1 and older kept their saves in Steam's store
+(`C:\Program Files (x86)\Steam\userdata\{Your SteamID}\2527390\remote\win64_save_AP_*`). A run
+started on one of those versions cannot be continued on 2.0.0, because item and location names
+have changed. Finish it on the version you started it on.
+
 The release includes `Migrate Old AP Saves.bat` in the game folder: with the game closed,
-double-click it and it copies every old seed over for you. It never deletes the originals and
-skips any seed that already has saves in `AP_Saves`.
+double-click it and it copies every old seed folder into `AP_Saves`. It never deletes the originals
+and skips any seed that already has saves in `AP_Saves`. Copying a save does not make a run from
+1.1.1 or older playable on 2.0.0.
 
 **Why this changed.** Steam caps this game's save store at 30 files, whether or not Steam Cloud is
 enabled. Vanilla alone can use 23 of them, and every seed used to add its autosave plus one file per

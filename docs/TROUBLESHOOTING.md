@@ -62,7 +62,6 @@ Update the mod if you are still seeing these:
 
 - Leaving 10+ party members behind in another area crashed the game shortly after a loading screen or cutscene. The mod now guards the HUD widget responsible; when your scattered party exceeds 8, the other-map HP readout pauses until you regroup.
 - "Use N Ovens/Stoves/Clothing Racks" progress reset between play sessions.
-- Survivors occasionally spawning dead or not at all (the "Burt bug") — broken NPC records are now detected and repaired automatically on area transitions.
 
 ## Known bugs
 
