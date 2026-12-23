@@ -33,9 +33,9 @@ AREA_TO_CODE = {name: code for code, name in AREA_NAMES.items()}
 # instead.
 NON_DOOR_ENTRANCES = {
     "Paradise Plaza -> Wonderland Plaza":
-        "Greg's secret passage, open once Out of Control is done",
+        "Greg's secret passage, open once Out of Control is done and you have the key",
     "Wonderland Plaza -> Paradise Plaza":
-        "Greg's secret passage, open once Out of Control is done",
+        "Greg's secret passage, open once Out of Control is done and you have the key",
 }
 from .shared_data import (
     AREA_GRAPH,
@@ -756,7 +756,7 @@ class DRWorld(World):
         create_connection("Wonderland Plaza", "North Plaza")
         create_connection("Wonderland Plaza", "Food Court")
 
-        # Greg's secret passage: no area key, opens once Out of Control is done.
+        # Greg's secret passage: opens once Out of Control is done, and takes the area keys.
         create_connection("Paradise Plaza", "Wonderland Plaza")
         create_connection("Wonderland Plaza", "Paradise Plaza")
 
