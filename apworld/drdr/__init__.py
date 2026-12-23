@@ -2,7 +2,7 @@
 import re
 from typing import Any, ClassVar, Dict, Set, List
 
-from BaseClasses import MultiWorld, Region, Item, Entrance, Tutorial, ItemClassification
+from BaseClasses import MultiWorld, Region, Item, Entrance, Tutorial, ItemClassification, LocationProgressType
 from Options import OptionError, item_and_loc_options
 
 from worlds.AutoWorld import World, WebWorld
@@ -1142,6 +1142,36 @@ class DRWorld(World):
             self.random.shuffle(slots)
             self.kill_fill_locations = slots[:local]
             self.kill_backup_locations = slots[local:]
+
+        self._cover_filler_only_checks()
+
+    # The upgrades with the most extra copies go first: losing one of those
+    # to a filler-only check costs the least.
+    FILLER_COVER_ORDER = ("Progressive Speed Upgrade", "Progressive Throw Upgrade",
+                          "Progressive Attack Upgrade")
+
+    def _cover_filler_only_checks(self) -> None:
+        """Make sure there is an item for every filler-only check.
+
+        The filler options and the Exclude sliders can mark more checks
+        filler-only than the pool has filler and traps, and then the fill
+        stops with "Not enough filler items for excluded locations". Just
+        enough useful items count as filler instead. Nothing leaves the pool
+        and progression is never touched. Runs in pre_fill so that the
+        player's own exclude_locations are counted."""
+        kill_slots = set(self.kill_fill_locations)
+        filler_only = sum(
+            1 for loc in self.multiworld.get_unfilled_locations(self.player)
+            if loc.progress_type == LocationProgressType.EXCLUDED and loc not in kill_slots)
+        mine = [it for it in self.multiworld.itempool if it.player == self.player]
+        short = filler_only - sum(1 for it in mine if not it.advancement and not it.useful)
+        if short <= 0:
+            return
+        spare = [it for it in mine if it.useful and not it.advancement]
+        order = {name: i for i, name in enumerate(self.FILLER_COVER_ORDER)}
+        spare.sort(key=lambda it: order.get(it.name, len(order)))
+        for item in spare[:short]:
+            item.classification = ItemClassification.filler
 
     @classmethod
     def stage_pre_fill(cls, multiworld: MultiWorld) -> None:
