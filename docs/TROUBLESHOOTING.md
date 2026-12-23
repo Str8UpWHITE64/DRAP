@@ -44,8 +44,6 @@ DEAD RISING DELUXE REMASTER
 ├── DRAP Music Builder.sh   (the same for Linux / Steam Deck)
 ├── DRAP Music Uninstall.sh
 ├── drap_music_builder.py
-├── Migrate Old AP Saves.bat  (copies seeds from older versions, see Saves)
-├── Migrate-OldAPSaves.ps1
 ├── LICENSE-DRAP.txt
 ├── THIRD-PARTY-LICENSES.md
 └── reframework

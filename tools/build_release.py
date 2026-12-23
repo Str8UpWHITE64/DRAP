@@ -187,7 +187,7 @@ def release_test(zpath, version, allow_dirty=False):
         out = subprocess.run(
             ["git", "status", "--porcelain", "--", "source", ":(exclude)source/dev",
              "tools/music",
-             "tools/migrate", "dinput8.dll", "lua-apclientpp.dll",
+             "dinput8.dll", "lua-apclientpp.dll",
              "re2_fw_config.txt", "THIRD-PARTY-LICENSES.md", "LICENSE",
              "apworld"],
             cwd=REPO, capture_output=True, text=True, check=True).stdout
@@ -216,11 +216,6 @@ def main():
         z.write(os.path.join(REPO, "lua-apclientpp.dll"), "lua-apclientpp.dll")
         z.write(os.path.join(REPO, "THIRD-PARTY-LICENSES.md"), "THIRD-PARTY-LICENSES.md")
         z.write(os.path.join(REPO, "LICENSE"), "LICENSE-DRAP.txt")
-        # Copies seeds saved in Steam's store before 1.2.0 into AP_Saves.
-        # Lands next to DRDR.exe, which is where it has to run from.
-        migrate = os.path.join(REPO, "tools", "migrate")
-        for f in ("Migrate Old AP Saves.bat", "Migrate-OldAPSaves.ps1"):
-            z.write(os.path.join(migrate, f), f)
         # Music Builder: adds the player's own songs to the game's music as new
         # tracks (nothing vanilla is replaced); Music Shuffle plays them only
         # when connected. Next to DRDR.exe, where it finds the paks and
