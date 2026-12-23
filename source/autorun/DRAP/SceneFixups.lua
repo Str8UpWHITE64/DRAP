@@ -166,8 +166,8 @@ end
 
 -- Door-only re-run after a Security Room cutscene. A cutscene in the room
 -- builds a fresh door without a map load, so the load hook never sees it
--- (harness SR-WELD-BASE: drawn again right after A Temporary Agreement's
--- scene). The escort patch above belongs to arriving and must not run again.
+-- (it was drawn again right after A Temporary Agreement's scene). The escort
+-- patch above belongs to arriving and must not run again.
 local function refix_s136_door()
     local su = get_scoop_unlocker()
     if not su or not su.is_ap_activated or not su.is_ap_activated() then

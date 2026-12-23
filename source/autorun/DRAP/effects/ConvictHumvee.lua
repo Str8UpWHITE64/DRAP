@@ -122,7 +122,7 @@ end
 
 -- An item layout registers each vehicle it places with InGameFlowManagerBase,
 -- which is what records the ride when Frank gets in. Without it, driving the
--- Humvee through a door left it at the area origin under the map (HV-11).
+-- Humvee through a door left it at the area origin under the map.
 local LAYOUT_NAME = "DRAP_ConvictHumvee"
 local function register(vc)
     local addr = vc and safe(function() return vc:get_address() end)

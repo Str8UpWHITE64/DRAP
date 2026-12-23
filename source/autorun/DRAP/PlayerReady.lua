@@ -104,7 +104,7 @@ local function cutscene_readings()
     return r
 end
 
---- Exposed so the test harness can log what the engine says mid-scene.
+--- Exposed so other scripts can log what the engine says mid-scene.
 M.cutscene_readings = cutscene_readings
 
 --- Pure: which of those readings, if any, mean a cutscene. Returns the name

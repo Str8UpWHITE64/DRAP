@@ -120,7 +120,7 @@ def main() -> int:
 
 
 # Archipelago's real install -- the one that generates seeds. NOT the source
-# checkout, which the test harness rebuilds on every run.
+# checkout, which is rebuilt on every test run.
 AP_INSTALL = r"C:\ProgramData\Archipelago"
 
 
