@@ -46,7 +46,7 @@ Already have REFramework? Let the zip replace it. Versions older than 1.5.8 do n
 2. **Connect.** At the title screen, in the Archipelago client window, enter the server (for example `localhost:38281`), your slot name (`Player1`) and the password if there is one. Wait for it to connect.
 3. **Start.** Begin a new game. Items you have already received are given again at the start of a new game.
 
-Each seed saves to its own folder, `AP_Saves/<slot>~<code>_s<seed>`, inside the game folder, so your normal saves are not touched. `<code>` is a few characters worked out from your slot name. See [Saves](docs/SAVES.md).
+With **Redirect Saves** on in the client window (the default), each seed saves to its own folder, `AP_Saves/<slot>~<code>_s<seed>`, inside the game folder, so your normal saves are not touched. `<code>` is a few characters worked out from your slot name. Connect at the title screen, before you load or start a game. See [Saves](docs/SAVES.md).
 
 The options that matter most are `goal`, `scoop_sanity`, and `music_shuffle`. See [Options](docs/OPTIONS.md) for all of them and [Getting started](docs/GETTING_STARTED.md) for how the game plays.
 
